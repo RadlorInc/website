@@ -111,6 +111,8 @@
   `check:site-claims` and `check:headers` passed on production after both merges.
 - ⚠️ **A new upload of a published product** deletes and re-creates its videos, so for about 1 minute (the page
   cache) the page points at the old ids and shows no 3D. Fix later: insert the new videos first, then delete the old.
+- **Step counts ON (7 Dec, founder's call, before the lawyer):** `HELP_COUNTS=1` on both Vercel projects (production);
+  verified on radlor.com (play / done / replay saved, no cookie, `check:site-claims` passes with its new disclosure check).
 - ⚠️ **First production build after the #33 merge failed** (Turbopack font cache, see `CLAUDE.md`); a redeploy fixed it.
 
 Founder, 7 Dec: the help page plays the real 3Dlor film live in 3D on every phone (no MP4 stored), with tap-to-step,
