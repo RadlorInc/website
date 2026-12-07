@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getProduct } from '@/app/help/_lib/data.ts'
 import { index, MAX_QUERY, search } from '@/app/help/_lib/help.ts'
@@ -36,7 +37,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
     // .rl-paper: the website's paper look (globals.css), the same as every company page
     <main id="main" className="rl-paper mx-auto w-full max-w-[1760px] px-3 py-5 sm:px-6 sm:py-8">
       <div className="mx-auto max-w-3xl">
-        <p className="font-medium text-muted">{p.brand_name}</p>
+        <p className="font-medium text-muted"><Link href={`/help/${p.brand_slug}`} className="rl-link hover:text-foreground">← All {p.brand_name} products</Link></p>
         <h1 className="mt-1 text-[2rem] font-semibold leading-[1.05] tracking-[-0.045em] sm:text-5xl">{p.product_name} help videos</h1>
       </div>
       <HelpPlayer product={p} initialQuery={q} initialHits={hits} initialPart={one(sp.part)} counts={process.env.HELP_COUNTS === '1'} />

@@ -107,6 +107,18 @@ await check('no WebGL: the page plays still pictures', async () => {
   assert.equal(await p.locator('#player iframe').count(), 0)
   await ctx.close()
 })
+await check('the brand page lists the products and a card opens one', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const p = await ctx.newPage()
+  const brand = PAGE.split('/')[0]
+  await p.goto(`${BASE}/help/${brand}`)
+  assert.ok(await p.locator('ul.wall li a').count() >= 1, 'no cards')
+  await p.locator('ul.wall li a').first().click()
+  await p.waitForURL(new RegExp(`/help/${brand}/[a-z0-9-]+$`))
+  assert.equal(await p.locator('main a', { hasText: 'All' }).first().getAttribute('href'), `/help/${brand}`)
+  assert.equal((await p.goto(`${BASE}/help/no-such-brand-x`)).status(), 404)
+  await ctx.close()
+})
 await check('no JavaScript: the search still answers (server side)', async () => {
   const ctx = await browser.newContext({ javaScriptEnabled: false })
   const p = await ctx.newPage()
