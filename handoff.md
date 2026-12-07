@@ -166,6 +166,16 @@ this replaces it with the film engine of the samples (`video_ads/product-3d-test
   (section `#help-pages`) only when `HELP_COUNTS=1`; the "no analytics" lines change to "no analytics service" then.
   Switch off = the lawyer-reviewed text word for word (checked by building both ways). ⚠️ The lawyer must approve the
   paragraph before the switch goes on in production; the static pages read the switch at build time, so redeploy after.
+- **Phone frame limits (7 Dec, found on the founder's iPad):** an iPad held at 30 fps fell to stills under the old fixed
+  rule. `sharpness()` now has no fixed rate: slow (< 25 fps) → it tries less work; if the next window is not ≥ 10% faster
+  and the rate is ≥ 22 fps, it is the phone's own limit (Low Power Mode, battery saver, 24/30/48 Hz) → old setting back,
+  that rate counts as normal. Under 11 fps: a tier down at once. 60 fps → sharpen; a held rate → sharpen only while the
+  drawing is under a quarter of the frame. Tested: unit phone model (42 tests), e2e with rAF held at 24 and 30 Hz, a
+  software-GPU phone (steps down to stills in ~18-27 s, voice goes on), CPU 6× (sharpens to every pixel at 60 fps).
+- **Turning the phone** across 640 px reloads the film in the new layout at the same second. **30 video changes** in a
+  row: one film, no lost 3D, no errors (e2e).
+- **Tunnel test (7 Dec):** `next start` on :3032 + `ngrok http 3032` gave the founder an iPad link with no sign-in; the
+  local database had all 7 samples + `acme/home-kit`. ngrok's free page asks once for "Visit Site".
 - **Before going live:** apply both help migrations by hand, export + upload a product, test on 2 real phones, then publish.
 
 ## 3Dlor help pages (2026-11-23, branch `preview/3dlor-help-page`, not merged)

@@ -134,7 +134,8 @@ export function sharpness(start: Tier) {
         ceil = Math.max(FLOOR, t.k - 0.05)          // real load: keep the lighter setting, never go back above it
       }
       const slow = mid > 40 && !(held && mid <= held * 1.15)
-      const room = !slow && w < mid / 4 && (mid <= 19 || mid <= 36 || (held > 0 && mid <= held * 1.15))
+      // 60 a second: room. A held rate (30, or one found by trying): room only while the drawing is light
+      const room = !slow && (mid <= 19 || (w < mid / 4 && (mid <= 36 || (held > 0 && mid <= held * 1.15))))
       if (room && k < ceil - 0.01) { k = Math.min(ceil, k + 0.1); return out() }
       if (slow && mid > 90) {                        // under 11 a second: no screen holds that low, so no trial: a tier down at once
         const next = DOWN[tier]

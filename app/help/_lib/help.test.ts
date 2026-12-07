@@ -129,3 +129,7 @@ test('sharpness: a level that was too slow is not tried again', () => {
   assert.deepEqual([DOWN.high, DOWN.mid, DOWN.low, DOWN.min], ['mid', 'low', 'min', null])
 })
 
+test('sharpness: a smooth 60 Hz phone sharpens to every pixel even when the drawing is not light', () => {
+  const r = run('mid', 15, 16.7, 30000)   // drawing 5 ms of a 16.7 ms frame
+  assert.equal(r.k, 1); assert.equal(r.tier, 'mid')
+})
