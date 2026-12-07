@@ -176,6 +176,12 @@ this replaces it with the film engine of the samples (`video_ads/product-3d-test
   row: one film, no lost 3D, no errors (e2e).
 - **Tunnel test (7 Dec):** `next start` on :3032 + `ngrok http 3032` gave the founder an iPad link with no sign-in; the
   local database had all 7 samples + `acme/home-kit`. ngrok's free page asks once for "Visit Site".
+- **Layout (7 Dec):** the page spans the screen (max 1760 px); the player is as wide as the screen allows but never
+  taller than the screen less the title and controls (iPad landscape 96% of the width, was 62%). 9:16 under 640 px, else
+  16:9 (9:16 on an upright iPad was tried: the model shows smaller, so no). Text stays at max-w-3xl; step lists in columns.
+- **Look (7 Dec, founder):** the website's paper look (`.rl-paper` on `<main>`), Inter headings set like `/3dlor`, square
+  black / outline buttons (`rl-cta`), the `.mv-film` frame, a round black play button, a "made with 3Dlor" footer. No
+  site header on purpose (the brand's customers should not see our sign-up button): founder to decide.
 - **Before going live:** apply both help migrations by hand, export + upload a product, test on 2 real phones, then publish.
 
 ## 3Dlor help pages (2026-11-23, branch `preview/3dlor-help-page`, not merged)
