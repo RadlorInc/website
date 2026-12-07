@@ -79,12 +79,30 @@ test('search is safe with junk and huge input', () => {
   assert.ok(search(docs, 'filter', 1).length === 1)
 })
 
-// the frame-time guard of the 3D player (components/help/film.ts): steps down only when most frames are slow
-import { slowGuard, DOWN } from '../../../components/help/film.ts'
-test('slow guard: fast frames never trip it, mostly slow frames do', () => {
-  const run = (gap: number) => { const g = slowGuard(45, 2500); let t = 0, hit = false; for (let i = 0; i < 200; i++) { t += gap; hit = g.tick(t) || hit } return hit }
-  assert.equal(run(16), false)
-  assert.equal(run(33), false)
-  assert.equal(run(60), true)
+// the sharpness control of the 3D player (components/help/film.ts)
+import { sharpness, DOWN, FLOOR } from '../../../components/help/film.ts'
+let clockMs = 1000   // one clock for every feed, as on a page
+const feed = (c: ReturnType<typeof sharpness>, gap: number, ms: number) => { let last = null; for (const end = clockMs + ms; clockMs < end; clockMs += gap) { const r = c.tick(clockMs); if (r) last = r } return last }
+test('sharpness: smooth frames raise the pixels to every pixel, then stop', () => {
+  const c = sharpness('mid')
+  feed(c, 16, 6000)
+  assert.equal(c.get().tier, 'mid'); assert.ok(c.get().k > 0.55)
+  feed(c, 16, 20000)
+  assert.equal(c.get().k, 1)
+})
+test('sharpness: slow frames lower the pixels, then the tier, then still pictures', () => {
+  const c = sharpness('mid')
+  feed(c, 40, 4000)
+  assert.equal(c.get().tier, 'mid'); assert.ok(c.get().k < 0.55)
+  assert.equal(feed(c, 40, 60000), 'still')
+  assert.ok(c.get().k >= FLOOR)
+})
+test('sharpness: a level that was too slow is not tried again', () => {
+  const c = sharpness('mid')
+  feed(c, 16, 3100)            // up to 1
+  const top = c.get().k
+  feed(c, 40, 1600)            // too slow there: down, ceiling below top
+  feed(c, 16, 30000)           // smooth again for a long time
+  assert.ok(c.get().k < top)
   assert.deepEqual([DOWN.high, DOWN.mid, DOWN.low, DOWN.min], ['mid', 'low', 'min', null])
 })

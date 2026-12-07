@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clock, index, partText, search, stepAt, timeline, type Hit, type Part, type Product, type TimedStep, type Video } from '@/app/help/_lib/help.ts'
-import { DOWN, firstTier, makeFilm, slowGuard, type Film, type Tier } from './film.ts'
+import { firstTier, makeFilm, sharpness, type Film, type Tier } from './film.ts'
 
 /**
  * The live player of a help page. A video is a 3D film drawn in the browser (no video file); the voice file (when
@@ -58,7 +58,8 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
   const clk = useRef({ base: 0, at: 0, running: false, audioOk: false })
   const stopAt = useRef(Infinity), dur = useRef(0)
   const raf = useRef(0)
-  const guard = useRef(slowGuard())
+  const sharp = useRef<ReturnType<typeof sharpness> | null>(null)
+  const settle = useRef(0)
   const view = useRef({ ...VIEW0 })
   const played = useRef(new Set<string>())
   const now = useRef<{ part: Part | null; from: number }>({ part: null, from: 0 })   // the part that plays, for skip / done
@@ -95,8 +96,11 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     try {
       const tier = film.current.tier ?? firstTier()
       const f = await makeFilm(wrap.current, v.model_id, tier, !matchMedia('(min-width: 640px)').matches)
-      film.current = { f, videoId: v.id, tier }
-      guard.current.reset()
+      sharp.current ??= sharpness(f.blend || tier !== 'high' ? tier : 'mid')
+      const q = sharp.current.get()
+      f.set(q.tier, q.k)
+      film.current = { f, videoId: v.id, tier: q.tier }
+      sharp.current.reset()
       return '3d'
     } catch {
       dropFilm()
@@ -104,12 +108,13 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     } finally { setLoading(false) }
   }
 
-  // too slow on this tier: the next tier down, or still pictures below the lowest
-  function stepDown() {
-    const c = film.current
-    const next = c.tier ? DOWN[c.tier] : null
-    if (next && c.f) { c.tier = next; c.f.tier(next); return }
-    dropFilm(); setMode('still')
+  // the sharpness control moves the pixel level (and the tier); below the lowest tier: still pictures
+  function adapt(stamp: number) {
+    const r = sharp.current?.tick(stamp)
+    if (!r) return
+    if (r === 'still') { dropFilm(); setMode('still'); return }
+    film.current.tier = r.tier
+    film.current.f?.set(r.tier, r.k)
   }
 
   // ---------- play, pause, seek ----------
@@ -122,7 +127,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
       pause(at)
     }
     film.current.f?.render(at)
-    if (film.current.f && guard.current.tick(stamp)) stepDown()
+    if (film.current.f && clk.current.running) adapt(stamp)
     setT(at)
     if (clk.current.running) raf.current = requestAnimationFrame(tick)
   }
@@ -144,7 +149,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
       try { await a.play(); clk.current.audioOk = true } catch { /* no voice: the timer runs the video */ }
     }
     setPlaying(true)
-    guard.current.reset()
+    sharp.current?.reset()
     cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(tick)
   }
 
@@ -160,6 +165,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     audio.current?.pause()
     cancelAnimationFrame(raf.current)
     setPlaying(false); setT(at)
+    film.current.f?.still(at)   // the paused frame at full quality
   }
 
   function seek(at: number) {
@@ -197,6 +203,9 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     const v = view.current
     view.current = { az: (v.az + daz) % 360, el: Math.max(-40, Math.min(60, v.el + del)), zoom: Math.max(0.45, Math.min(2.2, v.zoom * k)) }
     show()
+    // when the hand stops for a moment, draw that view at full quality
+    clearTimeout(settle.current)
+    settle.current = window.setTimeout(() => film.current.f?.still(clk.current.base), 300)
   }
   const ptrs = useRef(new Map<number, { x: number; y: number }>())
   const pinch = useRef(0)

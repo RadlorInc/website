@@ -115,8 +115,13 @@ this replaces it with the film engine of the samples (`video_ads/product-3d-test
   640 px) scaled to the box; the page's voice clock calls `SIM.render(t)` each frame. The film shows its own captions and
   labels; the caption box below shows only with still pictures.
 - **Tiers:** `high` (2 sub-frames, 4 shadow lights), `mid` (1, key shadow), `low` (smaller shadows, no MSAA), `min` (no
-  shadows, 40% pixels), then still pictures. Start: `firstTier()` (≤3 GB or ≤4 cores → low; touch → mid; else high).
-  The frame guard steps down when over half the frames take > 45 ms for 2.5 s. Measured 7 Dec (kitchen, Playwright, phone
+  shadows), then still pictures. Start: `firstTier()` (≤3 GB or ≤4 cores → low; touch → mid; else high); no float
+  blending → never `high`.
+- **Sharpness control (`sharpness()` in `film.ts`):** every 1.5 s, middle frame time ≤ 19 ms → 10% more pixels (up to
+  every pixel, density counted up to 3×); > 24 ms → 15% fewer, then the next tier down, then still pictures. A level that
+  was too slow becomes the ceiling. Measured 7 Dec: phone size, CPU 6× slower, it climbs to 996 × 1771 at 60 fps.
+- **Paused frame:** on pause (and 0.3 s after an explore turn) the frame is drawn again with 16 light passes at every
+  pixel, with the tier's own lights (turning extra shadow lights on at run time left dark smears: do not). Measured 7 Dec (kitchen, Playwright, phone
   size): real GPU, CPU 6× slower: high 30 fps, mid/low 60 fps; software GPU (worst case): min 29 fps, low 12 fps.
   Not measured on a real phone yet: do that first on a cheap Android and an old iPhone.
 - **Engine change is safe for video renders:** every new knob defaults to the old value; old vs new frames at t = 3, 22, 50 s
