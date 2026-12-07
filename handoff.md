@@ -103,7 +103,15 @@
 >   lost "Placement check", "Camera chapters" and "Ages 3–18".
 
 
-## 3Dlor help pages: live 3D player (2026-12-07, branch `preview/3dlor-help-page`, not merged, not pushed)
+## 3Dlor help pages: live 3D player (2026-12-07; LIVE on radlor.com since 2026-12-07, PRs #33 and #44 merged)
+
+- **Live state (7 Dec, evening):** migrations applied by hand on production and checked; the 7 samples are published as
+  brand `demo` (hub https://radlor.com/help/demo, from PR #44: `app/help/[brand]/page.tsx`, `getBrand()` in
+  `app/help/_lib/data.ts`, the `.wall` cards; product pages link back with "← All <brand> products"). Site gates
+  `check:site-claims` and `check:headers` passed on production after both merges.
+- ⚠️ **A new upload of a published product** deletes and re-creates its videos, so for about 1 minute (the page
+  cache) the page points at the old ids and shows no 3D. Fix later: insert the new videos first, then delete the old.
+- ⚠️ **First production build after the #33 merge failed** (Turbopack font cache, see `CLAUDE.md`); a redeploy fixed it.
 
 Founder, 7 Dec: the help page plays the real 3Dlor film live in 3D on every phone (no MP4 stored), with tap-to-step,
 "Explore in 3D" and step counts. The 23 Nov page expected a player (`core.js`, `run.js`, `M3`) that never existed;
