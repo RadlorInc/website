@@ -31,8 +31,10 @@ export const DRAFT = false
 
 /**
  * 3Dlor help-page step counts (`HELP_COUNTS=1`). Off: the text below is the lawyer-reviewed text, word for word.
- * On: one paragraph is added (drafted 7 Dec 2026). ⚠️ Turn the switch on only after the lawyer has approved that paragraph;
- * the switch turns on the counting and this text together, so the page never says less than the site does.
+ * On: one paragraph is added (drafted 7 Dec 2026). The switch turns on the counting and this text together, so the page
+ * never says less than the site does. ⚠️ Founder, 7 Dec 2026: switched ON in production BEFORE the lawyer saw the
+ * paragraph ("lawyer se baad mein baat kar lenge"). Show the lawyer `HELP_COUNTS_TEXT` and the two changed lines; if they
+ * change the words, change them here and redeploy. DRAFT stays false by the founder's call.
  */
 export const HELP_COUNTS_ON = process.env.HELP_COUNTS === '1'
 export const HELP_COUNTS_TEXT =
