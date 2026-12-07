@@ -46,7 +46,7 @@ export function makeFilm(box: HTMLElement, model: string, tier: Tier, portrait: 
   f.width = String(LW); f.height = String(LH)
   Object.assign(f.style, { position: 'absolute', left: '0', top: '0', border: '0', transformOrigin: '0 0', pointerEvents: 'none', background: 'transparent' })
   let boxW = box.clientWidth
-  let cur = { tier, k: TIERS[tier].k }
+  let cur = { tier, k: TIERS[tier].k }, sharp = false
   const fit = () => { boxW = box.clientWidth; f.style.transform = `scale(${boxW / LW})` }
   fit()
   const q = quality(tier, boxW, LW)
@@ -68,14 +68,16 @@ export function makeFilm(box: HTMLElement, model: string, tier: Tier, portrait: 
         if (!blend && cur.tier === 'high') { cur = { tier: 'mid', k: TIERS.mid.k }; w.SIM_Q?.(quality('mid', boxW, LW)) }
         ok({
           blend,
-          render: (t) => w.SIM!.render(t),
-          set: (t, k) => { cur = { tier: t, k }; w.SIM_Q?.(quality(t, boxW, LW, k)) },
+          // after a full-quality paused frame, the live setting comes back just before the next frame (setting it at
+          // once would clear the canvas: a resize wipes it)
+          render: (t) => { if (sharp) { sharp = false; w.SIM_Q?.(quality(cur.tier, boxW, LW, cur.k)) } w.SIM!.render(t) },
+          set: (t, k) => { cur = { tier: t, k }; sharp = false; w.SIM_Q?.(quality(t, boxW, LW, k)) },
           // a paused frame: drawn once with 16 light passes and every pixel (the tier's own lights), then back to the live setting
-          still: (t) => { if (!blend) return; w.SIM_Q?.({ ...quality(cur.tier, boxW, LW, 1), sub: 16 }); w.SIM!.render(t); w.SIM_Q?.(quality(cur.tier, boxW, LW, cur.k)) },
+          still: (t) => { if (!blend) return; sharp = true; w.SIM_Q?.({ ...quality(cur.tier, boxW, LW, 1), sub: 16 }); w.SIM!.render(t) },
           view: (v) => { w.__VIEW = v },
           // explore shows the model alone: the manual card, labels and captions go away
           explore: (on) => { const o = w.document.querySelector<HTMLElement>('.ov'); if (o) o.style.visibility = on ? 'hidden' : '' },
-          fit: () => { fit(); w.SIM_Q?.({ pr: quality(cur.tier, boxW, LW, cur.k).pr }) },
+          fit: () => { fit(); sharp = false; w.SIM_Q?.({ pr: quality(cur.tier, boxW, LW, cur.k).pr }) },
           dispose: () => f.remove(),
         })
         return

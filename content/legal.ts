@@ -29,6 +29,17 @@ import { COMPANY, LOCATION, SITE_URL, SUPPORT_EMAIL } from '@/site'
  */
 export const DRAFT = false
 
+/**
+ * 3Dlor help-page step counts (`HELP_COUNTS=1`). Off: the text below is the lawyer-reviewed text, word for word.
+ * On: one paragraph is added (drafted 7 Dec 2026). ⚠️ Turn the switch on only after the lawyer has approved that paragraph;
+ * the switch turns on the counting and this text together, so the page never says less than the site does.
+ */
+export const HELP_COUNTS_ON = process.env.HELP_COUNTS === '1'
+export const HELP_COUNTS_TEXT =
+  'On 3Dlor help pages (radlor.com/help/...), the page counts how often each step of a video is played, played again, ' +
+  'skipped or played to its end. It sends only the step and what happened. It stores no cookie, no ID and no address, ' +
+  'and the counts cannot show who you are. We use them only to see which steps need a better video.'
+
 export interface LegalDoc { slug: string; title: string; updated: string; body: string }
 
 /**
@@ -119,12 +130,12 @@ only to write to you about a place, and we do not sell it.
 
 You can ask us to delete it at any time at ${SUPPORT_EMAIL}.
 
-**We do not use website analytics.** This site sets no cookies while you read
+${HELP_COUNTS_ON ? '**We use no analytics service.**' : '**We do not use website analytics.**'} This site sets no cookies while you read
 it, and it loads nothing from anyone else's server. You do not have to take our
 word for it: open your browser's network tab and reload, and every request you
 see will be to radlor.com. The one exception is the sign-in for
 3Dlor: after you sign in, the site sets one cookie that keeps you signed in, and
-payment happens on Stripe's own page. Our Privacy Policy explains the full picture.
+payment happens on Stripe's own page. Our Privacy Policy explains the full picture.${HELP_COUNTS_ON ? `\n\n${HELP_COUNTS_TEXT}` : ''}
 
 ## 4. Information on this site is general
 

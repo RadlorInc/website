@@ -154,6 +154,18 @@ this replaces it with the film engine of the samples (`video_ads/product-3d-test
   `BROWSER=webkit|firefox` runs it in Safari's / Firefox's engine after `npx playwright install webkit firefox`
   (not installed on this Mac on 7 Dec, so not run). 1 of 5 runs showed one console error after the reload in the lost-3D
   check (not caught; looks like a request cut by the reload); 3 runs in a row after that were clean.
+- **Shared engine file (7 Dec):** `help-export.mjs` builds all films of a product in one esbuild run with code
+  splitting: each scene is `engine/<model>.js` (~25 KB, ~9 KB gzip) and the shared part is `engine/core<10 hex>.js`
+  (~920 KB, ~320 KB gzip), named by its content and served with `immutable` (1 year). 3 videos: ~990 KB → ~350 KB.
+  `help-upload` uploads the core files and fails if a film names one that is missing. A one-video product is still one file.
+- **Paused frame fix:** setting the live quality back right after the 16-pass frame cleared the canvas (a resize wipes
+  it), so paused frames could be empty. The live setting now comes back just before the next frame. e2e checks it.
+- **The 1-in-5 console error:** a reload in the middle of the voice download (a cut request, net::ERR_ABORTED). A test
+  artefact, not a player bug; the test now stops the voice before it reloads. e2e is 23 checks; 8 runs in a row clean.
+- **Privacy text for step counts:** `HELP_COUNTS_TEXT` in `content/legal.ts`, shown on `/terms` §3 and `/privacy`
+  (section `#help-pages`) only when `HELP_COUNTS=1`; the "no analytics" lines change to "no analytics service" then.
+  Switch off = the lawyer-reviewed text word for word (checked by building both ways). ⚠️ The lawyer must approve the
+  paragraph before the switch goes on in production; the static pages read the switch at build time, so redeploy after.
 - **Before going live:** apply both help migrations by hand, export + upload a product, test on 2 real phones, then publish.
 
 ## 3Dlor help pages (2026-11-23, branch `preview/3dlor-help-page`, not merged)

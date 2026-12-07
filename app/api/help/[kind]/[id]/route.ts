@@ -4,7 +4,8 @@ import { anon, configured, MODEL, storage, UUID } from '@/app/help/_lib/data.ts'
  * The files of a published help page, streamed through radlor.com so the browser never talks to another host:
  *   /api/help/audio/<video id>   the voice of a video (Range requests pass through, so seeking works)
  *   /api/help/still/<part id>    the still picture of a part (weak phones, no 3D)
- *   /api/help/engine/<model>     the 3D film of a model that a published video uses (one file: the player and the model)
+ *   /api/help/engine/<model>     the 3D film of a model that a published video uses
+ *   /api/help/engine/core<hash>  the part every film shares (3D engine, fonts); named by its content, so cached for a year
  * Every lookup is an anon read, so RLS answers "is this published?"; only then are the bytes read with the service key.
  */
 const TYPES: Record<string, string> = {
@@ -18,6 +19,7 @@ const notFound = () => new Response('Not found', { status: 404, headers: { 'Cach
 async function pathOf(kind: string, id: string): Promise<string | null> {
   if (kind === 'engine') {
     if (!MODEL.test(id)) return null
+    if (/^core[0-9a-f]{10}$/.test(id)) return `engine/${id}.js`   // shared engine: no product data in it; a wrong name is a 404 from storage
     const used = await anon<unknown[]>(`v3d_help_videos?select=id&model_id=eq.${id}&limit=1`)
     return used.length ? `engine/${id}.js` : null
   }
@@ -42,7 +44,7 @@ export async function GET(req: Request, ctx: RouteContext<'/api/help/[kind]/[id]
 
   const type = TYPES[(obj.headers.get('content-type') ?? '').split(';')[0].trim()]
   if (!type || (kind === 'engine') !== type.startsWith('text/javascript')) return notFound()   // a file of the wrong kind is never served
-  const h = new Headers({ 'Content-Type': type, 'Cache-Control': CACHE, 'X-Content-Type-Options': 'nosniff' })
+  const h = new Headers({ 'Content-Type': type, 'Cache-Control': /^core[0-9a-f]{10}$/.test(id) ? 'public, max-age=31536000, immutable' : CACHE, 'X-Content-Type-Options': 'nosniff' })
   if (kind === 'engine') h.set('Vary', 'Accept-Encoding'); else h.set('Accept-Ranges', 'bytes')
   for (const k of gz ? ['etag', 'last-modified'] : ['content-length', 'content-range', 'etag', 'last-modified']) { const v = obj.headers.get(k); if (v) h.set(k, v) }
   if (gz) h.set('Content-Encoding', 'gzip')

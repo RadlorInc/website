@@ -213,7 +213,8 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
 
   // ---------- explore: turn and zoom the paused film ----------
   const show = () => { film.current.f?.view(view.current); film.current.f?.render(clk.current.base) }
-  function enterExplore() { pause(); setExplore(true); film.current.f?.explore(true); show() }
+  // closer at the start: the manual card and captions are hidden, so the model can fill the box
+  function enterExplore() { pause(); setExplore(true); film.current.f?.explore(true); view.current = { az: 0, el: 0, zoom: 0.65 }; show() }
   function leaveExplore() { view.current = { ...VIEW0 }; setExplore(false); film.current.f?.explore(false); show() }
   function turn(daz: number, del: number, k = 1) {
     const v = view.current

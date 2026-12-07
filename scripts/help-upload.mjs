@@ -6,7 +6,7 @@
 // <folder>/help.json (paths are relative to the folder):
 //   { "brand_slug": "acme", "brand_name": "Acme", "product_slug": "w1-washer", "product_name": "W1 Washer",
 //     "order_id": "<optional v3d_orders id>",
-//     "engine": "<folder with <model_id>.js: the 3D film file, from video_ads samples/_shared/help-export.mjs>",
+//     "engine": "<folder with <model_id>.js films and the core<hash>.js files they share, from video_ads samples/_shared/help-export.mjs>",
 //     "videos": [ { "title": "Clean the pump filter", "model_id": "washer", "script": "q1.json", "audio": "q1.mp3",
 //                   "parts": [ { "title": "Open the cover", "start_s": 0, "end_s": 6, "keywords": ["cover"], "still": "p1.webp" } ] } ] }
 // A script file: { "steps": [ { "dur", "caption": { "title", "body" } } ] } (the film itself moves the model; the
@@ -64,7 +64,19 @@ export function check(dir, h) {
     }
   }
   const engine = []
-  if (h.engine !== undefined) for (const n of models) engine.push([n, file(path.join(String(h.engine), `${n}.js`), ['.js'], 'engine')])
+  if (h.engine !== undefined) {
+    for (const n of models) engine.push([n, file(path.join(String(h.engine), `${n}.js`), ['.js'], 'engine')])
+    // the shared engine files the films import (core<hash>.js); every one a film names must be in the folder
+    const dirE = path.resolve(dir, String(h.engine))
+    const cores = fs.existsSync(dirE) ? fs.readdirSync(dirE).filter(f => /^core[0-9a-f]{10}\.js$/.test(f)) : []
+    for (const f of cores) engine.push([f.slice(0, -3), file(path.join(String(h.engine), f), ['.js'], 'engine')])
+    for (const n of models) {
+      const f = path.join(dirE, `${n}.js`)
+      if (!fs.existsSync(f)) continue
+      for (const [, c] of fs.readFileSync(f, 'utf8').matchAll(/["']\.\/(core[0-9a-f]{10})["']/g))
+        if (!cores.includes(`${c}.js`)) errs.push(`engine: ${n}.js needs ${c}.js, which is not in the folder`)
+    }
+  }
   return { errs, engine }
 }
 

@@ -45,6 +45,18 @@ for (const size of [{ name: 'phone', viewport: { width: 390, height: 844 }, devi
     const t = await clock()
     assert.ok(t >= 18 && t <= 20, `stopped at ${t} s, the step ends at 19.7 s`)
   })
+  await check(`${size.name}: the paused frame is drawn (not an empty canvas)`, async () => {
+    await p.waitForTimeout(400)
+    const spread = await p.evaluate(() => {
+      const gl = document.querySelector('#player iframe').contentWindow.document.querySelector('canvas')
+      const c = document.createElement('canvas'); c.width = 200; c.height = Math.round(200 * gl.height / gl.width)
+      const x = c.getContext('2d'); x.drawImage(gl, 0, 0, c.width, c.height)
+      const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0, s = 0, s2 = 0
+      for (let i = 0; i < d.length; i += 4) { const y = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11; n++; s += y; s2 += y * y }
+      return Math.sqrt(s2 / n - (s / n) ** 2)
+    })
+    assert.ok(spread > 8, `brightness spread ${spread.toFixed(1)}: the canvas looks empty`)
+  })
   await check(`${size.name}: the voice starts with the tap`, async () => {
     assert.equal(await p.evaluate(() => document.querySelector('#player audio').played.length > 0), true)
   })
@@ -68,6 +80,9 @@ for (const size of [{ name: 'phone', viewport: { width: 390, height: 844 }, devi
     await p.evaluate(() => document.querySelector('#player iframe').contentWindow.document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
     await p.waitForSelector('#player img[src^="/api/help/still/"]', { timeout: 10000 })
     assert.equal(await p.locator('#player iframe').count(), 0)
+    // stop the voice download first: a reload in the middle of it is a cut request (net::ERR_ABORTED), which Chrome
+    // sometimes logs as a console error; that was the 1-in-5 failure of 7 Dec, a test artefact, not a player bug
+    await p.evaluate(() => { const a = document.querySelector('#player audio'); a.pause(); a.removeAttribute('src'); a.load() })
     await p.reload()   // back to 3D for the next checks
     await p.locator('section[aria-label="All videos"] li a').nth(1).click()
     await p.waitForFunction(() => document.querySelector('#player iframe')?.contentWindow?.SIM?.ready, null, { timeout: 30000 })
@@ -78,7 +93,7 @@ for (const size of [{ name: 'phone', viewport: { width: 390, height: 844 }, devi
     await p.waitForSelector('#player img[src^="/api/help/still/"]')
     assert.equal(await p.locator('#player iframe').count(), 0)
   })
-  await check(`${size.name}: no errors in the console`, async () => { assert.deepEqual(errors, [], JSON.stringify(errors).slice(0, 400)) })
+  await check(`${size.name}: no errors in the console`, async () => { if (errors.length) console.error('CONSOLE:', JSON.stringify(errors)); assert.deepEqual(errors, [], JSON.stringify(errors).slice(0, 400)) })
   await ctx.close()
 }
 
