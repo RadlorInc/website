@@ -12,6 +12,7 @@ const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY
 const ANON = process.env.SUPABASE_ANON_KEY
 const SECRET = process.env.V3D_SESSION_SECRET ?? ''
 export const BUCKET = 'v3d-uploads'
+export const VIDEO_BUCKET = 'v3d-videos'
 
 /**
  * All of these must be set, or the pages say "not open yet" and the routes answer 503. The Stripe
@@ -38,8 +39,8 @@ export async function dbJson<T>(path: string, init: RequestInit = {}): Promise<T
   return res.json() as Promise<T>
 }
 
-export function storage(path: string, init: RequestInit = {}) {
-  return fetch(`${URL_}/storage/v1/object/${BUCKET}/${path}`, {
+export function storage(path: string, init: RequestInit = {}, bucket = BUCKET) {
+  return fetch(`${URL_}/storage/v1/object/${bucket}/${path}`, {
     ...init,
     cache: 'no-store',
     headers: { ...keyHeaders(SERVICE!), ...(init.headers ?? {}) },
@@ -114,5 +115,17 @@ export function limited(key: string, limit: number, windowMs: number): boolean {
 export const ipOf = (req: Request) => (req.headers.get('x-forwarded-for') ?? '').split(',')[0].trim() || 'unknown'
 
 /** Where a sign-in may send the browser next. Anything else goes to the account page. */
-export const NEXT_PAGES = ['/3dlor/signup', '/3dlor/account'] as const
+export const NEXT_PAGES = ['/3dlor/signup', '/3dlor/account', '/3dlor/signin'] as const
 export const safeNext = (v: unknown) => (NEXT_PAGES as readonly unknown[]).includes(v) ? (v as string) : '/3dlor/account'
+
+/**
+ * Where /3dlor/signup takes a signed-in customer (founder, 2026-11-27: a returning customer goes to the account page).
+ * `open` = they have the one unpaid order the database allows; `any` = they have an order at all.
+ * `edit` (?edit=1) opens the form on the unpaid order; `fresh` (?new=1, the account page's "Start a new order") opens an
+ * empty form, but only when no unpaid order exists. A new customer with no order goes straight on to the form.
+ */
+export function signupGo(o: { open: boolean; any: boolean; edit: boolean; fresh: boolean }): 'form' | 'account' {
+  if (o.open) return o.edit ? 'form' : 'account'
+  if (o.any) return o.fresh ? 'form' : 'account'
+  return 'form'
+}

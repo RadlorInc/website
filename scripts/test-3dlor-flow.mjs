@@ -44,7 +44,7 @@ async function signIn(email) {
   return cookieOf(b, 'v3d_session')
 }
 
-const ORDER = { plan: 'growth', terms: 'yes', company: 'Acme', contact_name: 'Sam', product_name: 'Kettle K1', topics: 'Descale\nFirst use', languages: 'English, Spanish' }
+const ORDER = { videos: '40', products: '3', terms: 'yes', company: 'Acme', contact_name: 'Sam', product_name: 'Kettle K1', topics: 'Descale\nFirst use', languages: 'English, Spanish' }
 async function makeOrder(cookie, extra = {}) {
   const r = await fetch(`${BASE}/api/3dlor/order`, { method: 'POST', headers: { ...H, Cookie: cookie }, body: form({ ...ORDER, ...extra }), redirect: 'manual' })
   return r.headers.get('location')
@@ -60,7 +60,7 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, ...new Array(200).fill(1)])
 const PDF = new TextEncoder().encode('%PDF-1.4\n%test\n')
 async function upload(cookie, order_id, kind, bytes, name, type) {
   const r = await fetch(`${BASE}/api/3dlor/files`, { method: 'POST', headers: { ...H, Cookie: cookie },
-    body: form({ order_id, kind, file: new File([bytes], name, { type }) }) })
+    body: form({ order_id, kind, terms: 'yes', file: new File([bytes], name, { type }) }) })
   return { status: r.status, body: await r.json().catch(() => null) }
 }
 const post = (path, cookie, body, headers = H) =>
@@ -75,6 +75,7 @@ ok((await makeOrder(ca)) === '/3dlor/account?new=1', 'A submits the onboarding f
 ok((await makeOrder(ca)) === '/3dlor/account', 'a second submit makes no duplicate open order')
 const { uid: uidA, order: oa } = await orderOf(A)
 ok(oa?.plan === 'growth' && oa.payment_status === 'unpaid' && oa.videos_ordered === 40, 'order saved: growth, unpaid, 40 videos')
+{ const r = await fetch(`${BASE}/api/3dlor/files`, { method: 'POST', headers: { ...H, Cookie: ca }, body: form({ order_id: oa.id, kind: 'photo', file: new File([JPEG], 'a.jpg', { type: 'image/jpeg' }) }) }); ok(r.status === 403, 'no consent, no upload (403)') }
 const upJ = await upload(ca, oa.id, 'photo', JPEG, 'front.jpg', 'image/jpeg')
 const upP = await upload(ca, oa.id, 'manual', PDF, 'manual.pdf', 'application/pdf')
 ok(upJ.status === 201 && upP.status === 201, 'A uploads a photo and a PDF')
@@ -82,7 +83,7 @@ const dl = await fetch(`${BASE}/api/3dlor/files/${upJ.body.id}`, { headers: { Co
 const dlBytes = new Uint8Array(await dl.arrayBuffer())
 ok(dl.status === 200 && dlBytes.length === JPEG.length && /attachment/.test(dl.headers.get('content-disposition') ?? ''), 'A downloads the photo (as an attachment)')
 const page = await fetch(`${BASE}/3dlor/account`, { headers: { Cookie: ca } }).then(r => r.text())
-ok(page.includes('Kettle K1') && page.includes('front.jpg') && page.includes('$2,200'), 'account page shows the order, the file and the amount due today')
+ok(page.includes('Acme') && page.includes('front.jpg') && page.includes('$2,600'), 'account page shows the order, the file and the amount due today')
 
 console.log('\nAttack: bad uploads')
 ok((await upload(ca, oa.id, 'photo', new TextEncoder().encode('<svg onload=alert(1)>'), 'x.jpg', 'image/jpeg')).status === 415, 'SVG named .jpg → 415')
@@ -97,18 +98,18 @@ ok(nameRow.status === 201 && nameRow.body.name === 'scriptx.jpg', 'path and HTML
 
 console.log('\nAttack: another customer')
 const cb = await signIn(B)
-await makeOrder(cb, { company: 'Other', product_name: 'Lamp L2', plan: 'basic', languages: 'English' })
+await makeOrder(cb, { company: 'Other', product_name: 'Lamp L2', videos: '10', languages: 'English' })
 const { order: ob } = await orderOf(B)
 ok((await fetch(`${BASE}/api/3dlor/files/${upJ.body.id}`, { headers: { Cookie: cb } })).status === 404, "B cannot download A's file")
 ok((await upload(cb, oa.id, 'photo', JPEG, 'x.jpg', 'image/jpeg')).status === 404, "B cannot upload into A's order")
 ok((await post('/api/3dlor/checkout', cb, { order_id: oa.id })).status !== 200, "B cannot open a checkout for A's order")
 ok((await post('/api/3dlor/portal', cb, { order_id: oa.id })).status !== 200, "B cannot open A's billing portal")
 const pageB = await fetch(`${BASE}/3dlor/account`, { headers: { Cookie: cb } }).then(r => r.text())
-ok(!pageB.includes('Kettle K1') && !pageB.includes('front.jpg'), "B's account page shows nothing of A's")
+ok(!pageB.includes('Acme') && !pageB.includes('front.jpg'), "B's account page shows nothing of A's")
 const forged = (() => { const [body, mac] = cb.split('=')[1].split('.'); const p = JSON.parse(Buffer.from(body, 'base64url')); p.uid = uidA
   return `v3d_session=${Buffer.from(JSON.stringify(p)).toString('base64url')}.${mac}` })()
 ok((await fetch(`${BASE}/api/3dlor/files/${upJ.body.id}`, { headers: { Cookie: forged } })).status === 401, "B's cookie edited to A's user id → 401")
-await makeOrder(cb, { payment_status: 'paid', videos_delivered: '99', user_id: uidA, plan: 'pro', languages: 'English' })
+await makeOrder(cb, { payment_status: 'paid', videos_delivered: '99', user_id: uidA, plan: 'pro', build_price_cents: '1', languages: 'English' })
 const [obAfter] = await admin(`v3d_orders?select=payment_status,videos_delivered,user_id&id=eq.${ob.id}`).then(r => r.json())
 ok(obAfter.payment_status === 'unpaid' && obAfter.videos_delivered === 0, 'B cannot set payment_status or progress through the form')
 
@@ -179,6 +180,54 @@ for (let i = 0; i < 6; i++) tries.push((await fetch(`${BASE}/api/3dlor/auth/veri
 ok(tries.slice(0, 5).every(l => l.includes('e=code')) && tries[5].includes('e=wait'), 'the 6th wrong code in 15 minutes is refused (brute force)')
 const nxt = await fetch(`${BASE}/api/3dlor/auth/start`, { method: 'POST', headers: H, body: form({ email: 'bad', next: 'https://evil.example' }), redirect: 'manual' })
 ok(nxt.headers.get('location')?.startsWith('/3dlor/account'), 'an outside "next" URL is not followed (no open redirect)')
+
+console.log('\nSign-in page and account home (2026-11-27)')
+const pg = (path, cookie) => fetch(`${BASE}${path}`, { headers: cookie ? { Cookie: cookie } : {}, redirect: 'manual' })
+// A page under a loading.tsx streams, so its redirect() is a 200 with a meta refresh (the browser follows it) rather than a 307.
+const at = async r => {
+  const l = r.headers.get('location') ?? (r.status === 200 ? /id="__next-page-redirect" http-equiv="refresh" content="\d+;url=([^"]+)"/.exec(await r.clone().text())?.[1] : null)
+  return l ? new URL(l.replaceAll('&amp;', '&'), BASE) : null
+}
+const html = async (path, cookie) => (await pg(path, cookie)).text()
+ok((await at(await pg('/3dlor/account')))?.pathname === '/3dlor/signin', 'signed out: /3dlor/account goes to the sign-in page')
+const crafted = (await at(await pg('/3dlor/account?e=//evil.example/x')))
+ok(crafted?.origin === new URL(BASE).origin && crafted.pathname === '/3dlor/signin', 'signed out with a crafted ?e=: still our own sign-in page')
+ok((await pg('/3dlor/signin')).status === 200 && (await html('/3dlor/signin')).includes('Email me a code'), 'signed out: the sign-in page shows the email form')
+const si = await fetch(`${BASE}/api/3dlor/auth/start`, { method: 'POST', headers: H, body: form({ email: A, next: '/3dlor/signin' }), redirect: 'manual' })
+ok((await at(si))?.pathname === '/3dlor/signin', 'the sign-in page asks for the code on itself')
+const sv = await fetch(`${BASE}/api/3dlor/auth/verify`, { method: 'POST', headers: { ...H, Cookie: cookieOf(si, 'v3d_pending') }, body: form({ code: await mailCode(A) }), redirect: 'manual' })
+const ca2 = cookieOf(sv, 'v3d_session')
+ok(!!ca2 && (await at(sv))?.pathname === '/3dlor/signin', 'the right code gives a session')
+ok((await at(await pg('/3dlor/signin', ca2)))?.pathname === '/3dlor/account', 'signed in: the sign-in page goes to the account page')
+
+// A has one PAID order now.
+ok((await at(await pg('/3dlor/signup', ca2)))?.pathname === '/3dlor/account', 'returning customer: /3dlor/signup goes to the account page')
+const homeA = await html('/3dlor/account', ca2)
+ok(homeA.includes('Start a new order') && homeA.includes('href="/3dlor/signup?new=1"'), 'account page: "Start a new order" when nothing is unpaid')
+const newForm = await pg('/3dlor/signup?new=1', ca2)
+ok(newForm.status === 200 && (await newForm.text()).includes('How many videos?'), '"Start a new order" opens an empty form')
+ok((await makeOrder(ca2)) === '/3dlor/account?new=1', 'a customer with a paid order can make a second order')
+const both = await admin(`v3d_orders?select=id,payment_status&user_id=eq.${uidA}`).then(r => r.json())
+const open2 = both.find(o => o.payment_status === 'unpaid')
+const homeA2 = await html('/3dlor/account', ca2)
+ok(both.length === 2 && both.every(o => homeA2.includes(`id="order-${o.id}"`) && homeA2.includes(`href="#order-${o.id}"`)), 'account page lists both orders, paid and unpaid')
+ok(homeA2.includes('Finish your open order') && homeA2.includes('href="/3dlor/signup?edit=1"') && !homeA2.includes('?new=1'), 'with an unpaid order the button opens that order, not a new one')
+ok((await at(await pg('/3dlor/signup?new=1', ca2)))?.pathname === '/3dlor/account', '?new=1 typed by hand with an unpaid order: back to the account page')
+const edit = await html('/3dlor/signup?edit=1', ca2)
+ok(edit.includes(`name="edit" value="${open2.id}"`), '?edit=1 still opens the open order')
+const dbl = await Promise.all([makeOrder(ca2), makeOrder(ca2)])
+const after = await admin(`v3d_orders?select=id&user_id=eq.${uidA}&payment_status=eq.unpaid`).then(r => r.json())
+ok(dbl.every(l => l === '/3dlor/account') && after.length === 1, 'double submit of a new order: still one unpaid order')
+const [obBefore] = await admin(`v3d_orders?select=company,videos_ordered&id=eq.${ob.id}`).then(r => r.json())
+ok((await makeOrder(ca2, { edit: ob.id, company: 'Hijack', videos: '5' })) === '/3dlor/account', "A posts an edit with B's order id: refused")
+const [obNow] = await admin(`v3d_orders?select=company,videos_ordered&id=eq.${ob.id}`).then(r => r.json())
+ok(obNow.company === obBefore.company && obNow.videos_ordered === obBefore.videos_ordered, "B's order is unchanged")
+const homeB = await html('/3dlor/account', cb)
+ok(both.every(o => !homeB.includes(o.id)), "B's account page shows none of A's order ids")
+const D = `d-${run}@example.com`
+const cd = await signIn(D)
+const fresh = await pg('/3dlor/signup', cd)
+ok(fresh.status === 200 && (await fresh.text()).includes('How many videos?'), 'a new customer with no order goes straight on to the form')
 
 console.log(fail ? '\n❌ FAILED' : '\n✅ all checks passed')
 process.exit(fail)
