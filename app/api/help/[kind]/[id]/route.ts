@@ -33,14 +33,18 @@ export async function GET(req: Request, ctx: RouteContext<'/api/help/[kind]/[id]
   const path = await pathOf(kind, id).catch(() => null)
   if (!path) return notFound()
 
-  const range = req.headers.get('range')
+  // the film file is text (about 940 KB): sent gzipped (about 330 KB) to a browser that takes it; no ranges for it
+  const gz = kind === 'engine' && /\bgzip\b/.test(req.headers.get('accept-encoding') ?? '')
+  const range = kind === 'engine' ? null : req.headers.get('range')
   const obj = await storage(path, range && /^bytes=\d*-\d*$/.test(range) ? { headers: { Range: range } } : {})
   if (obj.status === 416) return new Response(null, { status: 416, headers: { 'Content-Range': obj.headers.get('content-range') ?? '' } })
   if (!obj.ok || !obj.body) return obj.status === 404 || obj.status === 400 ? notFound() : new Response('Retry', { status: 502 })
 
   const type = TYPES[(obj.headers.get('content-type') ?? '').split(';')[0].trim()]
   if (!type || (kind === 'engine') !== type.startsWith('text/javascript')) return notFound()   // a file of the wrong kind is never served
-  const h = new Headers({ 'Content-Type': type, 'Cache-Control': CACHE, 'X-Content-Type-Options': 'nosniff', 'Accept-Ranges': 'bytes' })
-  for (const k of ['content-length', 'content-range', 'etag', 'last-modified']) { const v = obj.headers.get(k); if (v) h.set(k, v) }
-  return new Response(obj.body, { status: obj.status === 206 ? 206 : 200, headers: h })
+  const h = new Headers({ 'Content-Type': type, 'Cache-Control': CACHE, 'X-Content-Type-Options': 'nosniff' })
+  if (kind === 'engine') h.set('Vary', 'Accept-Encoding'); else h.set('Accept-Ranges', 'bytes')
+  for (const k of gz ? ['etag', 'last-modified'] : ['content-length', 'content-range', 'etag', 'last-modified']) { const v = obj.headers.get(k); if (v) h.set(k, v) }
+  if (gz) h.set('Content-Encoding', 'gzip')
+  return new Response(gz ? obj.body.pipeThrough(new CompressionStream('gzip')) : obj.body, { status: obj.status === 206 ? 206 : 200, headers: h })
 }

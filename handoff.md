@@ -137,6 +137,15 @@ this replaces it with the film engine of the samples (`video_ads/product-3d-test
 - **Checks run 7 Dec:** `npm run test:3d` (36 pass), `npm run test:help-rls` (pass, counts table included), `npm run build`,
   attacks on `/api/help/event` and `/api/help/engine` (bad JSON, 5 KB body, unknown part, bad kind, SQL in the id, GET,
   `../`, `core`, a model of no published video, Set-Cookie: all held, 0 counts added).
+- **End-to-end test:** `npm run test:help-e2e` (17 checks: phone + desktop search, a step plays and stops at its end,
+  Replay, Explore keys, Pictures only, no console errors; no WebGL → stills; no JavaScript → server search; counts).
+  Needs a local database (it refuses any other) and a product uploaded as `demo/kitchen`; Playwright from the `playwright`
+  package or `PLAYWRIGHT=<path to index.mjs>`. All 17 passed on 7 Dec against `next start`.
+- **All 7 samples (7 Dec):** exported with `help-export.mjs`; each passes `help-upload --check`, step times match the
+  timeline, loads in ~1 s, 60 fps at CPU 6× slower, paused frame brightness within 3% of the MP4 frame.
+- **Film file is sent gzipped** (941 → 330 KB) with `Vary: Accept-Encoding`; no ranges for it. Phone, cold cache:
+  3G 1.6 Mbps → page 1.1 s, first 3D frame 2.4 s after the tap, sound 4.4 s; slow 4G → 0.5 / 1.1 / 2.1 s; 4G → 0.2 / 0.6 / 0.9 s.
+  686 KB in all for the page + film + start of the voice.
 - **Before going live:** apply both help migrations by hand, export + upload a product, test on 2 real phones, then publish.
 
 ## 3Dlor help pages (2026-11-23, branch `preview/3dlor-help-page`, not merged)

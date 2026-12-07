@@ -17,6 +17,7 @@
     "check:og": "node --no-warnings scripts/check-og.mjs",
     "test:3d": "node --test --experimental-strip-types --no-warnings app/api/3dlor/_lib/lib.test.ts app/api/3dlor/order/route.test.ts app/help/_lib/help.test.ts scripts/help-upload.test.mjs",
     "test:help-rls": "scripts/test-help-rls.sh",
+    "test:help-e2e": "node --env-file=.env.local scripts/test-help-e2e.mjs",
     "check:evidence": "node --experimental-strip-types --no-warnings scripts/check-evidence.mjs"
   },
   "dependencies": {

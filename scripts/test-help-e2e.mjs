@@ -1,0 +1,98 @@
+// End-to-end test of a 3Dlor help page in a real browser, on a phone size and a desktop size.
+//   node --env-file=.env.local scripts/test-help-e2e.mjs [base url] [brand/product]
+// Default http://localhost:3032 and demo/kitchen (upload one with scripts/help-upload.mjs first).
+// It needs a local database: SUPABASE_URL must be on localhost (it reads the step counts). Playwright: the `playwright`
+// package, or PLAYWRIGHT=<path to its index.mjs>.
+import assert from 'node:assert/strict'
+
+const BASE = process.argv[2] || 'http://localhost:3032', PAGE = process.argv[3] || 'demo/kitchen'
+const URL_ = process.env.SUPABASE_URL ?? '', KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
+if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(URL_)) { console.error('SUPABASE_URL must be a local database'); process.exit(2) }
+const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright')
+const db = async (q) => (await fetch(`${URL_}/rest/v1/${q}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } })).json()
+
+const results = []
+async function check(name, fn) {
+  try { await fn(); results.push(['✓', name]) } catch (e) { results.push(['✗', name, String(e.message).split('\n')[0]]) }
+}
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
+
+for (const size of [{ name: 'phone', viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, { name: 'desktop', viewport: { width: 1280, height: 900 } }]) {
+  const ctx = await browser.newContext(size)
+  const p = await ctx.newPage()
+  const errors = []
+  p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && errors.push(m.text()))
+  const clock = async () => { const [a] = (await p.textContent('#player .tabular-nums'))?.split(' / ') ?? ['0:00']; const [m, s] = a.split(':'); return +m * 60 + +s }
+
+  await check(`${size.name}: page, title and 7 steps`, async () => {
+    await p.goto(`${BASE}/help/${PAGE}`)
+    assert.match(await p.textContent('h1'), /help videos/)
+    assert.equal(await p.locator('section[aria-label="All videos"] li a[href^="?part="]').count(), 7)
+  })
+  await check(`${size.name}: search finds the strainer step first`, async () => {
+    await p.fill('#help-q', 'clean the strainer'); await p.click('form[role=search] button')
+    await p.waitForSelector('section[aria-label="Search results"] li')
+    assert.match(await p.locator('section[aria-label="Search results"] li').first().textContent(), /strainer/i)
+  })
+  await check(`${size.name}: a step plays in 3D and stops at its own end`, async () => {
+    await p.locator('section[aria-label="Search results"] li a').first().click()
+    await p.waitForFunction(() => document.querySelector('#player iframe'), null, { timeout: 30000 })
+    await p.waitForFunction(() => [...document.querySelectorAll('#player button')].some(b => b.textContent === 'Pause'), null, { timeout: 30000 })
+    await p.waitForFunction(() => [...document.querySelectorAll('#player button')].some(b => b.textContent === 'Play'), null, { timeout: 20000 })
+    const t = await clock()
+    assert.ok(t >= 18 && t <= 20, `stopped at ${t} s, the step ends at 19.7 s`)
+  })
+  await check(`${size.name}: Replay step starts the step again`, async () => {
+    await p.getByRole('button', { name: /Replay step/ }).click()
+    await p.waitForTimeout(1200)
+    const t = await clock()
+    assert.ok(t >= 13 && t <= 16, `clock ${t} s after replay, the step starts at 13.6 s`)
+  })
+  await check(`${size.name}: Explore in 3D takes keys and Escape goes back`, async () => {
+    await p.waitForFunction(() => [...document.querySelectorAll('#player button')].some(b => b.textContent === 'Play'), null, { timeout: 20000 })
+    await p.getByRole('button', { name: 'Explore in 3D' }).click()
+    assert.equal(await p.evaluate(() => document.activeElement?.getAttribute('role')), 'application')
+    for (const k of ['ArrowRight', 'ArrowRight', 'ArrowUp', '+']) await p.keyboard.press(k)
+    const view = await p.evaluate(() => document.querySelector('#player iframe').contentWindow.__VIEW)
+    assert.ok(view.az > 0 && view.el > 0 && view.zoom < 1, JSON.stringify(view))
+    await p.keyboard.press('Escape')
+    await p.getByRole('button', { name: 'Explore in 3D' }).waitFor()
+  })
+  await check(`${size.name}: Pictures only shows the still picture and the captions`, async () => {
+    await p.getByRole('button', { name: 'Pictures only' }).click()
+    await p.waitForSelector('#player img[src^="/api/help/still/"]')
+    assert.equal(await p.locator('#player iframe').count(), 0)
+  })
+  await check(`${size.name}: no errors in the console`, async () => { assert.deepEqual(errors, []) })
+  await ctx.close()
+}
+
+await check('no WebGL: the page plays still pictures', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true })
+  await ctx.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a) } })
+  const p = await ctx.newPage()
+  await p.goto(`${BASE}/help/${PAGE}`)
+  await p.locator('section[aria-label="All videos"] li a').nth(2).click()
+  await p.waitForSelector('#player img[src^="/api/help/still/"]', { timeout: 15000 })
+  assert.equal(await p.locator('#player iframe').count(), 0)
+  await ctx.close()
+})
+await check('no JavaScript: the search still answers (server side)', async () => {
+  const ctx = await browser.newContext({ javaScriptEnabled: false })
+  const p = await ctx.newPage()
+  await p.goto(`${BASE}/help/${PAGE}?q=silicone+plug`)
+  assert.match(await p.locator('section[aria-label="Search results"] li').first().textContent(), /silicone/i)
+  await ctx.close()
+})
+await check('step counts: play and done were saved (only when HELP_COUNTS=1)', async () => {
+  const rows = await db('v3d_help_counts?select=kind,n')
+  if (process.env.HELP_COUNTS !== '1') { assert.equal(rows.length, 0); return }
+  const kinds = new Set(rows.map(r => r.kind))
+  assert.ok(kinds.has('play') && kinds.has('done') && kinds.has('replay'), JSON.stringify(rows))
+})
+await browser.close()
+
+for (const r of results) console.log(r.join('  '))
+const bad = results.filter(r => r[0] === '✗').length
+console.log(bad ? `${bad} failed` : `all ${results.length} passed`)
+process.exit(bad ? 1 : 0)
