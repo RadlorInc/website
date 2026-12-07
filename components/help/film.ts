@@ -91,28 +91,35 @@ export function makeFilm(box: HTMLElement, model: string, tier: Tier, portrait: 
 }
 
 /**
- * Sharpness control: call tick() each frame. Every 1.5 s it looks at the middle frame time:
- *   · smooth (≤ 19 ms, about 55 fps or more) → draw more pixels (k + 0.1), up to every pixel (k = 1);
- *   · slow (> 24 ms, under about 42 fps) → fewer pixels (k − 0.15); at the tier's floor, the next tier down
- *     (fewer shadows); below 'min' it answers 'still' (still pictures).
+ * Sharpness control: call tick(now, work) each frame (work = ms the frame's drawing took). Every 1.5 s it looks at the
+ * middle frame time and the middle drawing time:
+ *   · slow: frames slower than 25 a second (> 40 ms) → fewer pixels (k − 0.15); at the tier's floor, the next tier down
+ *     (fewer shadows); below 'min' it answers 'still' (still pictures);
+ *   · room to spare → more pixels (k + 0.1), up to every pixel: 60 a second (≤ 19 ms), or a screen held at 30 a second
+ *     (iPhone / iPad in Low Power Mode) while the drawing takes under a quarter of the frame.
+ * A screen held at 30 a second is never "slow": 30 is smooth for these films (7 Dec: an iPad at 30 fell to stills).
  * A pixel level that was too slow becomes the ceiling, so the picture does not keep going up and down.
  */
 export const FLOOR = 0.24
 export function sharpness(start: Tier) {
-  let tier = start, k = TIERS[start].k, ceil = 1, since = 0, dts: number[] = [], last = 0
+  let tier = start, k = TIERS[start].k, ceil = 1, since = 0, dts: number[] = [], works: number[] = [], last = 0, lastMid = 0
   const out = () => ({ tier, k: Math.round(k * 100) / 100 })
+  const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1]
   return {
     get: out,
-    reset() { since = last = 0; dts = [] },
-    tick(now: number): ReturnType<typeof out> | 'still' | null {
-      if (last) dts.push(now - last)
+    /** the middle frame time of the last window (ms), for the problem log */
+    frameMs: () => Math.round(lastMid),
+    reset() { since = last = 0; dts = []; works = [] },
+    tick(now: number, work = 0): ReturnType<typeof out> | 'still' | null {
+      if (last) { dts.push(now - last); works.push(work) }
       last = now
       if (!since) since = now
       if (now - since < 1500 || dts.length < 20) return null
-      const mid = [...dts].sort((a, b) => a - b)[dts.length >> 1]
-      since = now; dts = []
-      if (mid <= 19 && k < ceil - 0.01) { k = Math.min(ceil, k + 0.1); return out() }
-      if (mid > 24) {
+      const mid = med(dts), w = med(works)
+      lastMid = mid; since = now; dts = []; works = []
+      const room = mid <= 19 || (mid <= 36 && w < mid / 4)
+      if (room && k < ceil - 0.01) { k = Math.min(ceil, k + 0.1); return out() }
+      if (mid > 40) {
         ceil = Math.max(FLOOR, k - 0.05)
         if (k - 0.15 >= FLOOR) { k -= 0.15; return out() }
         const next = DOWN[tier]

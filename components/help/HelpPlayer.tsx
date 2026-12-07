@@ -30,8 +30,8 @@ function send(part: string, kind: Kind) {
 
 // a problem the player ran into, for the server log only (a fixed word and the model id; no cookie, no ID)
 type Problem = 'film-load' | 'context-lost' | 'too-slow' | 'audio'
-function report(kind: Problem, model: string) {
-  const body = JSON.stringify({ kind, model })
+function report(kind: Problem, model: string, extra: { ms?: number; error?: string } = {}) {
+  const body = JSON.stringify({ kind, model, ...extra })
   try { if (navigator.sendBeacon?.('/api/help/log', new Blob([body], { type: 'application/json' }))) return } catch { /* fall through */ }
   void fetch('/api/help/log', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {})
 }
@@ -119,10 +119,10 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
   }
 
   // the sharpness control moves the pixel level (and the tier); below the lowest tier: still pictures
-  function adapt(stamp: number) {
-    const r = sharp.current?.tick(stamp)
+  function adapt(stamp: number, work: number) {
+    const r = sharp.current?.tick(stamp, work)
     if (!r) return
-    if (r === 'still') { report('too-slow', video.model_id); dropFilm(); setMode('still'); return }
+    if (r === 'still') { report('too-slow', video.model_id, { ms: sharp.current?.frameMs() }); dropFilm(); setMode('still'); return }
     film.current.tier = r.tier
     film.current.f?.set(r.tier, r.k)
   }
@@ -136,8 +136,9 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
       if (now.current.part && stopAt.current < Infinity) { count(now.current.part.id, 'done'); now.current.part = null }
       pause(at)
     }
+    const w0 = ms()
     film.current.f?.render(at)
-    if (film.current.f && clk.current.running) adapt(stamp)
+    if (film.current.f && clk.current.running) adapt(stamp, ms() - w0)
     setT(at)
     if (clk.current.running) raf.current = requestAnimationFrame(tick)
   }
@@ -162,7 +163,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     if (mode === 'idle') setMode(weakPhone() ? 'still' : '3d')
     cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(tick)
     if (sound) sound.then(() => { if (clk.current.running) { hold(a!.currentTime); clk.current.audioOk = true } else a!.pause() })
-      .catch((e: Error) => { if (e?.name !== 'AbortError') report('audio', v.model_id) })   // no voice: the timer runs the video (AbortError: the page itself stopped it)
+      .catch((e: Error) => { if (e?.name !== 'AbortError') report('audio', v.model_id, { error: e?.name }) })   // no voice: the timer runs the video (AbortError: the page itself stopped it)
     const m = await setup(v)
     setMode(m)
     if (!clk.current.running) film.current.f?.still(time()); else film.current.f?.render(time())
