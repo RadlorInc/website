@@ -35,7 +35,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
     <main id="main" className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
       <p className="text-sm text-muted">{p.brand_name}</p>
       <h1 className="font-display text-3xl sm:text-4xl">{p.product_name} help videos</h1>
-      <HelpPlayer product={p} initialQuery={q} initialHits={hits} initialPart={one(sp.part)} />
+      <HelpPlayer product={p} initialQuery={q} initialHits={hits} initialPart={one(sp.part)} counts={process.env.HELP_COUNTS === '1'} />
     </main>
   )
 }

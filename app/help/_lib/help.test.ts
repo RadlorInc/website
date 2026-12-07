@@ -78,3 +78,13 @@ test('search is safe with junk and huge input', () => {
   assert.ok(MAX_QUERY <= 200)
   assert.ok(search(docs, 'filter', 1).length === 1)
 })
+
+// the frame-time guard of the 3D player (components/help/film.ts): steps down only when most frames are slow
+import { slowGuard, DOWN } from '../../../components/help/film.ts'
+test('slow guard: fast frames never trip it, mostly slow frames do', () => {
+  const run = (gap: number) => { const g = slowGuard(45, 2500); let t = 0, hit = false; for (let i = 0; i < 200; i++) { t += gap; hit = g.tick(t) || hit } return hit }
+  assert.equal(run(16), false)
+  assert.equal(run(33), false)
+  assert.equal(run(60), true)
+  assert.deepEqual([DOWN.high, DOWN.mid, DOWN.low, DOWN.min], ['mid', 'low', 'min', null])
+})

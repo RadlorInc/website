@@ -36,6 +36,30 @@ do $$ begin
 end $$;
 reset role;
 
+-- step counts: nobody but the service role reads or writes them, and only through v3d_help_count()
+set local role anon;
+do $$ begin
+  begin perform 1 from public.v3d_help_counts;
+    raise exception 'anon can read counts'; exception when insufficient_privilege then null; end;
+  begin insert into public.v3d_help_counts (part_id, kind, n) select id, 'play', 999 from public.v3d_help_parts limit 1;
+    raise exception 'anon can write counts'; exception when insufficient_privilege then null; end;
+  begin perform public.v3d_help_count('00000000-0000-0000-0000-000000000000', 'play');
+    raise exception 'anon can call v3d_help_count'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role authenticated;
+do $$ begin
+  begin perform public.v3d_help_count('00000000-0000-0000-0000-000000000000', 'play');
+    raise exception 'authenticated can call v3d_help_count'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ declare pid uuid; begin
+  select id into pid from public.v3d_help_parts where title = 'P pub';
+  perform public.v3d_help_count(pid, 'skip'); perform public.v3d_help_count(pid, 'skip');
+  if (select n from public.v3d_help_counts where part_id = pid and kind = 'skip') <> 2 then raise exception 'count did not add up'; end if;
+  begin perform public.v3d_help_count(pid, 'hack'); raise exception 'bad kind accepted'; exception when check_violation then null; end;
+end $$;
+
 -- table checks are the second layer behind the upload script
 do $$ begin
   begin insert into public.v3d_help_parts (video_id, title, start_s, end_s) values ('00000000-0000-0000-0000-0000000000a1', 'bad', 5, 5);

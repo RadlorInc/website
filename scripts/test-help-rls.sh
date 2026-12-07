@@ -11,5 +11,5 @@ sleep 2
 q() { docker exec -i "$NAME" psql -q -v ON_ERROR_STOP=1 -U supabase_admin -d postgres "$@"; }
 # the storage service makes this table in a real project; a stub is enough here
 echo "create schema if not exists storage; create table if not exists storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);" | q
-for f in supabase/migrations/20261122000000_v3d_orders.sql supabase/migrations/20261123000000_v3d_topics_optional.sql supabase/migrations/20261124000000_v3d_help.sql; do q < "$f"; done
+for f in supabase/migrations/20261122000000_v3d_orders.sql supabase/migrations/20261123000000_v3d_topics_optional.sql supabase/migrations/20261124000000_v3d_help.sql supabase/migrations/20261207000000_v3d_help_counts.sql; do q < "$f"; done
 q < supabase/tests/v3d_help_rls.sql

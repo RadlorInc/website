@@ -103,6 +103,37 @@
 >   lost "Placement check", "Camera chapters" and "Ages 3–18".
 
 
+## 3Dlor help pages: live 3D player (2026-12-07, branch `preview/3dlor-help-page`, not merged, not pushed)
+
+Founder, 7 Dec: the help page plays the real 3Dlor film live in 3D on every phone (no MP4 stored), with tap-to-step,
+"Explore in 3D" and step counts. The 23 Nov page expected a player (`core.js`, `run.js`, `M3`) that never existed;
+this replaces it with the film engine of the samples (`video_ads/product-3d-test/samples/_shared/engine.js`).
+- **Make a product folder:** `node video_ads/product-3d-test/samples/_shared/help-export.mjs <sample dir> <out dir> [brand_slug brand_name product_slug product_name]`
+  → `help.json`, `script.json` (one step per part), `voice.m4a` (from `mix.wav`), step stills, `engine/<model>.js` (the whole
+  film in one minified file, ~940 KB, ~330 KB gzip, no comments). Then `scripts/help-upload.mjs <out dir>` as before.
+- **Player:** `components/help/film.ts` loads the film in a same-origin `srcdoc` frame (fixed 1920×1080, or 1080×1920 under
+  640 px) scaled to the box; the page's voice clock calls `SIM.render(t)` each frame. The film shows its own captions and
+  labels; the caption box below shows only with still pictures.
+- **Tiers:** `high` (2 sub-frames, 4 shadow lights), `mid` (1, key shadow), `low` (smaller shadows, no MSAA), `min` (no
+  shadows, 40% pixels), then still pictures. Start: `firstTier()` (≤3 GB or ≤4 cores → low; touch → mid; else high).
+  The frame guard steps down when over half the frames take > 45 ms for 2.5 s. Measured 7 Dec (kitchen, Playwright, phone
+  size): real GPU, CPU 6× slower: high 30 fps, mid/low 60 fps; software GPU (worst case): min 29 fps, low 12 fps.
+  Not measured on a real phone yet: do that first on a cheap Android and an old iPhone.
+- **Engine change is safe for video renders:** every new knob defaults to the old value; old vs new frames at t = 3, 22, 50 s
+  are pixel-identical (PSNR inf).
+- **Explore in 3D:** pauses, hides the film's overlay; drag / arrow keys turn, wheel / pinch / + − zoom, Escape goes back.
+- **Step counts (OFF):** `/api/help/event` + table `v3d_help_counts` + `v3d_help_count()` (migration
+  `20261207000000_v3d_help_counts.sql`, apply by hand). Play, replay, skip (left before half), done; per part per day; no
+  cookie, ID or IP. ⚠️ Switch `HELP_COUNTS=1` stays OFF in production: `/privacy` and the Terms §3 say "no analytics", and
+  the Terms are lawyer-reviewed (`DRAFT` in `content/legal.ts`). Founder + lawyer must approve new wording first. Draft:
+  "On 3Dlor help pages the page counts how often each step of a video is played, replayed, skipped or finished. It sends
+  only the step and what happened. No cookie, no ID and no address is stored." Read the counts with the SQL at the end
+  of the migration.
+- **Checks run 7 Dec:** `npm run test:3d` (36 pass), `npm run test:help-rls` (pass, counts table included), `npm run build`,
+  attacks on `/api/help/event` and `/api/help/engine` (bad JSON, 5 KB body, unknown part, bad kind, SQL in the id, GET,
+  `../`, `core`, a model of no published video, Set-Cookie: all held, 0 counts added).
+- **Before going live:** apply both help migrations by hand, export + upload a product, test on 2 real phones, then publish.
+
 ## 3Dlor help pages (2026-11-23, branch `preview/3dlor-help-page`, not merged)
 
 Founder: one public page per brand product at `/help/<brand>/<product>` (from the QR code on the box or manual), with

@@ -4,14 +4,13 @@ import { anon, configured, MODEL, storage, UUID } from '@/app/help/_lib/data.ts'
  * The files of a published help page, streamed through radlor.com so the browser never talks to another host:
  *   /api/help/audio/<video id>   the voice of a video (Range requests pass through, so seeking works)
  *   /api/help/still/<part id>    the still picture of a part (weak phones, no 3D)
- *   /api/help/engine/<name>      a player file: core, run, or a model that a published video uses
+ *   /api/help/engine/<model>     the 3D film of a model that a published video uses (one file: the player and the model)
  * Every lookup is an anon read, so RLS answers "is this published?"; only then are the bytes read with the service key.
  */
 const TYPES: Record<string, string> = {
   'audio/mpeg': 'audio/mpeg', 'audio/mp4': 'audio/mp4', 'image/webp': 'image/webp', 'image/jpeg': 'image/jpeg',
   'image/png': 'image/png', 'text/javascript': 'text/javascript; charset=utf-8',
 }
-const PLAYER = new Set(['core', 'run'])
 // a page unpublished in the table editor stops serving within about an hour (the CDN copy)
 const CACHE = 'public, max-age=300, s-maxage=3600'
 const notFound = () => new Response('Not found', { status: 404, headers: { 'Cache-Control': 'public, max-age=60' } })
@@ -19,7 +18,6 @@ const notFound = () => new Response('Not found', { status: 404, headers: { 'Cach
 async function pathOf(kind: string, id: string): Promise<string | null> {
   if (kind === 'engine') {
     if (!MODEL.test(id)) return null
-    if (PLAYER.has(id)) return `engine/${id}.js`
     const used = await anon<unknown[]>(`v3d_help_videos?select=id&model_id=eq.${id}&limit=1`)
     return used.length ? `engine/${id}.js` : null
   }

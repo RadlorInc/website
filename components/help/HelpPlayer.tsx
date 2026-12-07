@@ -2,47 +2,40 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clock, index, partText, search, stepAt, timeline, type Hit, type Part, type Product, type TimedStep, type Video } from '@/app/help/_lib/help.ts'
+import { DOWN, firstTier, makeFilm, slowGuard, type Film, type Tier } from './film.ts'
 
 /**
- * The live player of a help page. A video is a 3D model moved by a script of steps; the voice file (when there is
- * one) is the clock, so the picture, the captions and the words stay together. A part plays from its start and stops
- * at its end. Phones that save data, have 2 GB of memory or less, or have no 3D (WebGL) get still pictures with the
- * same voice and captions; the 3D player itself also draws fewer pixels when frames come too slowly.
+ * The live player of a help page. A video is a 3D film drawn in the browser (no video file); the voice file (when
+ * there is one) is the clock, so the picture, the captions and the words stay together. A part plays from its start
+ * and stops at its end. Phones that save data, have 2 GB of memory or less, or have no 3D (WebGL) get still pictures
+ * with the same voice and captions. The 3D film starts on a quality tier that suits the device and steps down while
+ * frames come too slowly; below the lowest tier the page changes to still pictures.
+ *
+ * "Explore in 3D" pauses the film and lets the viewer turn (drag, arrow keys) and zoom (wheel, pinch, + and −) it.
+ * With the HELP_COUNTS switch on, each play, replay, skip and finish of a part is counted, with no cookie and no ID
+ * (/api/help/event).
  */
-type M3Api = { make(id: string, parent: Element): { iso: { set(kv: Record<string, string>): void } }; dispose(): void }
-declare global {
-  interface Window { M3?: M3Api; M3M?: Record<string, unknown>; PAUSED: boolean; FAST: boolean; ENDED: boolean; mk: (tag: string, attrs: object, parent: Element) => Element }
-}
-
-// the player files read these as page globals; only event handlers call these two
-const globals = (p: Partial<Pick<Window, 'PAUSED' | 'FAST' | 'ENDED'>>) => { Object.assign(window, p) }
-const ms = () => performance.now()
-
-const loaded = new Map<string, Promise<void>>()
-function load(name: string): Promise<void> {
-  if (!loaded.has(name)) loaded.set(name, new Promise((ok, fail) => {
-    const s = document.createElement('script')
-    s.src = `/api/help/engine/${name}`; s.async = false; s.onload = () => ok(); s.onerror = () => { loaded.delete(name); fail(new Error(name)) }
-    document.head.append(s)
-  }))
-  return loaded.get(name)!
-}
-
-function svgEl(tag: string, attrs: object, parent: Element): Element {
-  const n = document.createElementNS('http://www.w3.org/2000/svg', tag)
-  for (const [k, val] of Object.entries(attrs)) n.setAttribute(k, String(val))
-  return parent.appendChild(n)
-}
-
 function weakPhone(): boolean {
   const n = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number }
   if (n.connection?.saveData || /2g/.test(n.connection?.effectiveType ?? '') || (n.deviceMemory ?? 8) <= 2) return true
-  try { const c = document.createElement('canvas'); return !(c.getContext('webgl2') || c.getContext('webgl')) } catch { return true }
+  try { return !document.createElement('canvas').getContext('webgl2') } catch { return true }
 }
 
-type Props = { product: Product; initialQuery: string; initialHits: Hit[]; initialPart: string }
+type Kind = 'play' | 'replay' | 'skip' | 'done'
+function send(part: string, kind: Kind) {
+  const body = JSON.stringify({ part, kind })
+  try { if (navigator.sendBeacon?.('/api/help/event', new Blob([body], { type: 'application/json' }))) return } catch { /* fall through */ }
+  void fetch('/api/help/event', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {})
+}
 
-export function HelpPlayer({ product, initialQuery, initialHits, initialPart }: Props) {
+const ms = () => performance.now()
+const VIEW0 = { az: 0, el: 0, zoom: 1 }
+
+// counts: the HELP_COUNTS switch (off until the founder and the lawyer approve the privacy text that says so)
+type Props = { product: Product; initialQuery: string; initialHits: Hit[]; initialPart: string; counts: boolean }
+
+export function HelpPlayer({ product, initialQuery, initialHits, initialPart, counts }: Props) {
+  const count = (part: string, kind: Kind) => { if (counts) send(part, kind) }
   const docs = useMemo(() => index(product), [product])
   const lines = useMemo(() => Object.fromEntries(product.videos.map(v => [v.id, timeline(v.script.steps)])), [product])
   const partOf = useMemo(() => new Map(product.videos.flatMap(v => v.parts.map(p => [p.id, { v, p }] as const))), [product])
@@ -57,77 +50,91 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart }: 
   const [mode, setMode] = useState<'3d' | 'still' | 'idle'>('idle')
   const [loading, setLoading] = useState(false)
   const [cc, setCc] = useState(true)
+  const [explore, setExplore] = useState(false)
+  const [portrait, setPortrait] = useState(false)
 
-  const wrap = useRef<HTMLDivElement>(null), svg = useRef<SVGSVGElement>(null), audio = useRef<HTMLAudioElement>(null)
-  const eng = useRef<{ el: { iso: { set(kv: Record<string, string>): void } } | null; videoId: string; step: number }>({ el: null, videoId: '', step: -1 })
+  const wrap = useRef<HTMLDivElement>(null), audio = useRef<HTMLAudioElement>(null)
+  const film = useRef<{ f: Film | null; videoId: string; tier: Tier | null }>({ f: null, videoId: '', tier: null })
   const clk = useRef({ base: 0, at: 0, running: false, audioOk: false })
   const stopAt = useRef(Infinity), dur = useRef(0)
   const raf = useRef(0)
+  const guard = useRef(slowGuard())
+  const view = useRef({ ...VIEW0 })
+  const played = useRef(new Set<string>())
+  const now = useRef<{ part: Part | null; from: number }>({ part: null, from: 0 })   // the part that plays, for skip / done
 
   const tl: TimedStep[] = lines[video.id]
   const step = tl[stepAt(tl, t)]
 
+  useEffect(() => {
+    const mq = matchMedia('(min-width: 640px)')
+    const set = () => setPortrait(!mq.matches)
+    set()
+    mq.addEventListener('change', set)
+    const fit = () => film.current.f?.fit()
+    addEventListener('resize', fit)
+    return () => { mq.removeEventListener('change', set); removeEventListener('resize', fit) }
+  }, [])
+
   // ---------- the clock: the voice file when it plays, else the page's own timer ----------
-  const now = () => {
+  const time = () => {
     const c = clk.current, a = audio.current
     if (c.audioOk && a && !a.paused) return a.currentTime
     return c.running ? c.base + (ms() - c.at) / 1000 : c.base
   }
-  const hold = (time: number) => { clk.current.base = time; clk.current.at = ms() }
+  const hold = (at: number) => { clk.current.base = at; clk.current.at = ms() }
 
-  // ---------- the 3D model ----------
-  function apply(time: number, snap: boolean) {
-    const e = eng.current, lt = lines[e.videoId]
-    if (!e.el || !lt) return
-    const i = stepAt(lt, time), s = lt[i]
-    if (i === e.step && !snap) return
-    e.step = i
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    globals({ FAST: snap || reduce })
-    e.el.iso.set({
-      ...(s.view ? { view: s.view } : {}), cut: String(s.cut), xray: String(s.xray), explode: String(s.explode),
-      hi: s.hi.join(','), labels: s.labels.join(','), speed: String(s.speed), mt: String(s.mt0 + (time - s.t0) * s.speed),
-    })
-    globals({ FAST: false })
-  }
+  // ---------- the 3D film ----------
+  function dropFilm() { film.current.f?.dispose(); film.current = { f: null, videoId: '', tier: film.current.tier } }
 
   async function setup(v: Video): Promise<'3d' | 'still'> {
-    if (eng.current.videoId === v.id && eng.current.el) return '3d'
-    if (mode === 'still' || weakPhone()) return 'still'
+    if (film.current.videoId === v.id && film.current.f) return '3d'
+    if (mode === 'still' || weakPhone() || !wrap.current) return 'still'
+    dropFilm()
     setLoading(true)
     try {
-      globals({ PAUSED: true, FAST: false, ENDED: false })
-      Object.assign(window, { mk: window.mk ?? svgEl })
-      await Promise.race([
-        Promise.all([load('core'), load('run'), load(v.model_id)]),
-        new Promise((_, no) => setTimeout(() => no(new Error('slow')), 20000)),
-      ])
-      window.M3!.dispose()
-      eng.current = { el: window.M3!.make(v.model_id, svg.current!), videoId: v.id, step: -1 }
+      const tier = film.current.tier ?? firstTier()
+      const f = await makeFilm(wrap.current, v.model_id, tier, !matchMedia('(min-width: 640px)').matches)
+      film.current = { f, videoId: v.id, tier }
+      guard.current.reset()
       return '3d'
     } catch {
-      eng.current = { el: null, videoId: '', step: -1 }
+      dropFilm()
       return 'still'
     } finally { setLoading(false) }
   }
 
+  // too slow on this tier: the next tier down, or still pictures below the lowest
+  function stepDown() {
+    const c = film.current
+    const next = c.tier ? DOWN[c.tier] : null
+    if (next && c.f) { c.tier = next; c.f.tier(next); return }
+    dropFilm(); setMode('still')
+  }
+
   // ---------- play, pause, seek ----------
-  function tick() {
-    let time = now()
+  function tick(stamp: number) {
+    let at = time()
     const end = Math.min(stopAt.current, dur.current)
-    if (time >= end) { time = Math.max(0, end - 0.05); pause(time) }   // stop on the part's last step, not the next one's caption
-    apply(time, false)
-    setT(time)
+    if (at >= end) {
+      at = Math.max(0, end - 0.05)
+      if (now.current.part && stopAt.current < Infinity) { count(now.current.part.id, 'done'); now.current.part = null }
+      pause(at)
+    }
+    film.current.f?.render(at)
+    if (film.current.f && guard.current.tick(stamp)) stepDown()
+    setT(at)
     if (clk.current.running) raf.current = requestAnimationFrame(tick)
   }
 
   async function play(v = video, from = t, until = stopAt.current) {
     if (from >= Math.min(until, v.duration_s) - 0.05) { from = part && v.id === video.id ? part.start_s : 0; until = part && v.id === video.id ? part.end_s : Infinity }
+    if (explore) leaveExplore()
     stopAt.current = until; dur.current = v.duration_s
     const m = await setup(v)
     setMode(m)
-    if (m === '3d') apply(from, true)
-    hold(from); clk.current.running = true; globals({ PAUSED: false })
+    film.current.f?.render(from)
+    hold(from); clk.current.running = true
     const a = audio.current
     clk.current.audioOk = false
     if (a && v.audio_path) {
@@ -137,6 +144,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart }: 
       try { await a.play(); clk.current.audioOk = true } catch { /* no voice: the timer runs the video */ }
     }
     setPlaying(true)
+    guard.current.reset()
     cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(tick)
   }
 
@@ -147,26 +155,68 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart }: 
     clk.current.audioOk = false; hold(at)
   }
 
-  function pause(at = now()) {
-    hold(at); clk.current.running = false; globals({ PAUSED: true })
+  function pause(at = time()) {
+    hold(at); clk.current.running = false
     audio.current?.pause()
     cancelAnimationFrame(raf.current)
     setPlaying(false); setT(at)
   }
 
-  function seek(time: number) {
-    if (audio.current && clk.current.audioOk) audio.current.currentTime = time
-    hold(time); setT(time); apply(time, true)
+  function seek(at: number) {
+    if (audio.current && clk.current.audioOk) audio.current.currentTime = at
+    hold(at); setT(at); film.current.f?.render(at)
+  }
+
+  // a part the viewer leaves before half of it played counts as skipped
+  function leavePart() {
+    const n = now.current
+    if (n.part && time() < n.part.start_s + (n.part.end_s - n.part.start_s) / 2) count(n.part.id, 'skip')
+    now.current = { part: null, from: 0 }
   }
 
   function choose(v: Video, p: Part | null) {
+    leavePart()
     pause(p?.start_s ?? 0)
     setVideo(v); setPart(p); setT(p?.start_s ?? 0)
+    if (p) {
+      count(p.id, played.current.has(p.id) ? 'replay' : 'play')
+      played.current.add(p.id)
+      now.current = { part: p, from: p.start_s }
+    }
     void play(v, p?.start_s ?? 0, p?.end_s ?? Infinity)
     document.getElementById('player')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
   }
 
-  useEffect(() => () => { cancelAnimationFrame(raf.current); window.M3?.dispose() }, [])
+  useEffect(() => () => { cancelAnimationFrame(raf.current); film.current.f?.dispose() }, [])
+
+  // ---------- explore: turn and zoom the paused film ----------
+  const show = () => { film.current.f?.view(view.current); film.current.f?.render(clk.current.base) }
+  function enterExplore() { pause(); setExplore(true); film.current.f?.explore(true); show() }
+  function leaveExplore() { view.current = { ...VIEW0 }; setExplore(false); film.current.f?.explore(false); show() }
+  function turn(daz: number, del: number, k = 1) {
+    const v = view.current
+    view.current = { az: (v.az + daz) % 360, el: Math.max(-40, Math.min(60, v.el + del)), zoom: Math.max(0.45, Math.min(2.2, v.zoom * k)) }
+    show()
+  }
+  const ptrs = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef(0)
+  const gap = () => { const [a, b] = [...ptrs.current.values()]; return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0 }
+  const onDown = (e: React.PointerEvent) => { e.currentTarget.setPointerCapture(e.pointerId); ptrs.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); pinch.current = gap() }
+  const onMove = (e: React.PointerEvent) => {
+    const p = ptrs.current.get(e.pointerId)
+    if (!p) return
+    const dx = e.clientX - p.x, dy = e.clientY - p.y
+    p.x = e.clientX; p.y = e.clientY
+    if (ptrs.current.size === 2) { const g = gap(); if (pinch.current && g) turn(0, 0, pinch.current / g); pinch.current = g }
+    else turn(-dx * 0.4, dy * 0.3)
+  }
+  const onUp = (e: React.PointerEvent) => { ptrs.current.delete(e.pointerId); pinch.current = gap() }
+  const onKey = (e: React.KeyboardEvent) => {
+    const k: Record<string, [number, number, number]> = { ArrowLeft: [-8, 0, 1], ArrowRight: [8, 0, 1], ArrowUp: [0, 6, 1], ArrowDown: [0, -6, 1], '+': [0, 0, 0.9], '=': [0, 0, 0.9], '-': [0, 0, 1.1] }
+    if (e.key === 'Escape') { leaveExplore(); return }
+    if (!k[e.key]) return
+    e.preventDefault(); turn(...k[e.key])
+  }
 
   function onSearch(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -179,6 +229,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart }: 
   const partLink = (p: Part) => `?part=${p.id}#player`
   const click = (v: Video, p: Part) => (e: React.MouseEvent) => { e.preventDefault(); choose(v, p) }
   const stillPart = video.parts.find(p => p.still_path && p.start_s <= t && t < p.end_s)   // never another part's picture
+  const btn = 'rounded-lg border border-line px-3 py-2 text-sm'
 
   return (
     <>
@@ -213,21 +264,32 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart }: 
 
       <section id="player" aria-label="Video player" className="mt-6 scroll-mt-4">
         <h2 className="text-lg font-semibold">{video.title}{part && <span className="text-muted"> · {part.title}</span>}</h2>
-        <div ref={wrap} className="wrap relative mt-2 aspect-video w-full overflow-hidden rounded-xl bg-[#f4ede4] text-[#2a2521]">
-          <svg ref={svg} aria-hidden="true" className="absolute h-0 w-0" />
+        <div ref={wrap} className={`relative mx-auto mt-2 w-full overflow-hidden rounded-xl bg-[#e8e4dc] text-[#2a2521] ${portrait ? 'aspect-[9/16]' : 'aspect-video'}`}
+          style={portrait ? { maxWidth: 'calc(72vh * 9 / 16)' } : undefined}>
           {mode === 'still' && (stillPart
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={`/api/help/still/${stillPart.id}`} alt={stillPart.title} className="absolute inset-0 h-full w-full object-contain" />
             : <p className="absolute inset-0 grid place-items-center p-6 text-center text-xl font-semibold">{step?.caption?.title ?? video.title}</p>)}
           {mode === 'idle' && (
-            <button type="button" onClick={() => play()} className="absolute inset-0 grid place-items-center text-lg font-semibold">
+            <button type="button" onClick={() => (part ? choose(video, part) : play())} className="absolute inset-0 z-10 grid place-items-center text-lg font-semibold">
               <span className="rounded-full bg-[#2a2521] px-5 py-3 text-white">▶ Play{part ? ` “${part.title}”` : ''}</span>
             </button>
           )}
-          {loading && <p className="absolute inset-x-0 bottom-2 text-center text-sm">Loading…</p>}
+          {explore && (
+            <div ref={el => { if (el && document.activeElement !== el) el.focus({ preventScroll: true }) }} role="application" tabIndex={0} aria-label="3D model. Drag or use the arrow keys to turn it. Pinch, scroll or use + and − to zoom. Escape goes back."
+              onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+              onWheel={e => turn(0, 0, Math.exp(e.deltaY * 0.001))} onKeyDown={onKey}
+              className="absolute inset-0 z-10 cursor-grab touch-none outline-offset-[-3px] active:cursor-grabbing">
+              <span className="pointer-events-none absolute inset-x-0 top-2 text-center text-sm">
+                <span className="rounded-full bg-[#2a2521]/85 px-3 py-1 text-white">Drag to turn · pinch to zoom</span>
+              </span>
+            </div>
+          )}
+          {loading && <p className="absolute inset-x-0 bottom-2 z-10 text-center text-sm">Loading…</p>}
           <noscript><p className="absolute inset-0 grid place-items-center p-6 text-center">Turn on JavaScript to play the videos. The steps are written below each video.</p></noscript>
         </div>
-        {cc && step?.caption && mode !== 'idle' && (
+        {/* the 3D film shows its own captions; the still pictures need these */}
+        {cc && step?.caption && mode === 'still' && (
           <div className="mt-2 rounded-lg bg-surface p-3" aria-live={video.audio_path ? 'off' : 'polite'}>
             {step.caption.title && <p className="font-semibold">{step.caption.title}</p>}
             {step.caption.body && <p className="text-muted">{step.caption.body}</p>}
@@ -239,12 +301,15 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart }: 
           </button>
           <input type="range" min={0} max={video.duration_s} step={0.1} value={t} aria-label="Position in the video"
             aria-valuetext={`${clock(t)} of ${clock(video.duration_s)}`}
-            onChange={e => { stopAt.current = Infinity; setPart(null); seek(Number(e.target.value)) }} className="min-w-32 flex-1 accent-[var(--accent)]" />
+            onChange={e => { leavePart(); stopAt.current = Infinity; setPart(null); seek(Number(e.target.value)) }} className="min-w-32 flex-1 accent-[var(--accent)]" />
           <span className="text-sm tabular-nums text-muted">{clock(t)} / {clock(video.duration_s)}</span>
-          <button type="button" aria-pressed={cc} onClick={() => setCc(!cc)} className="rounded-lg border border-line px-3 py-2 text-sm">Captions</button>
+          {part && <button type="button" onClick={() => choose(video, part)} className={btn}>↺ Replay step</button>}
+          {mode === '3d' && (explore
+            ? <button type="button" onClick={leaveExplore} className={btn}>Back to the video</button>
+            : <button type="button" onClick={enterExplore} className={btn}>Explore in 3D</button>)}
+          {mode === 'still' && <button type="button" aria-pressed={cc} onClick={() => setCc(!cc)} className={btn}>Captions</button>}
           {mode === '3d' && (
-            <button type="button" onClick={() => { window.M3?.dispose(); eng.current = { el: null, videoId: '', step: -1 }; setMode('still') }}
-              className="rounded-lg border border-line px-3 py-2 text-sm">Pictures only</button>
+            <button type="button" onClick={() => { leaveExplore(); dropFilm(); setMode('still') }} className={btn}>Pictures only</button>
           )}
         </div>
         <audio ref={audio} preload="none" onError={() => { if (audio.current?.error) toTimer() }} onEnded={toTimer}
@@ -261,11 +326,12 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart }: 
             <h2 className="text-xl font-semibold">{v.title}</h2>
             <p className="text-sm text-muted">{clock(v.duration_s)}</p>
             <ol className="mt-2 divide-y divide-line rounded-xl border border-line">
-              {v.parts.map(p => (
-                <li key={p.id} className="p-3">
+              {v.parts.map((p, i) => (
+                <li key={p.id} className={`p-3 ${part?.id === p.id ? 'bg-surface' : ''}`}>
                   <a href={partLink(p)} onClick={click(v, p)} aria-current={part?.id === p.id ? 'true' : undefined}
-                    className="flex justify-between gap-3 font-semibold hover:text-accent">
-                    <span>{p.title}</span><span className="shrink-0 text-sm tabular-nums text-muted">{clock(p.start_s)}</span>
+                    className="flex items-baseline justify-between gap-3 font-semibold hover:text-accent">
+                    <span><span className="text-muted tabular-nums">{i + 1}.</span> {p.title}</span>
+                    <span className="shrink-0 text-sm tabular-nums text-muted">▶ {clock(p.start_s)}</span>
                   </a>
                   <details className="mt-1 text-sm text-muted">
                     <summary className="cursor-pointer">Read the steps</summary>

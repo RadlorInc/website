@@ -6,11 +6,11 @@
 // <folder>/help.json (paths are relative to the folder):
 //   { "brand_slug": "acme", "brand_name": "Acme", "product_slug": "w1-washer", "product_name": "W1 Washer",
 //     "order_id": "<optional v3d_orders id>",
-//     "engine": "<folder with core.js, run.js and <model_id>.js, from the player's shipped copy>",
+//     "engine": "<folder with <model_id>.js: the 3D film file, from video_ads samples/_shared/help-export.mjs>",
 //     "videos": [ { "title": "Clean the pump filter", "model_id": "washer", "script": "q1.json", "audio": "q1.mp3",
 //                   "parts": [ { "title": "Open the cover", "start_s": 0, "end_s": 6, "keywords": ["cover"], "still": "p1.webp" } ] } ] }
-// A script file is the lesson format: { "steps": [ { "dur", "view", "cut", "xray", "explode", "mt", "speed", "hi", "labels",
-// "caption": { "title", "body" } } ] }. The video's length is the sum of the step durations.
+// A script file: { "steps": [ { "dur", "caption": { "title", "body" } } ] } (the film itself moves the model; the
+// steps give the time line, the search text and the captions for still pictures). The video's length is the sum of the durations.
 //
 // Run it again to replace the product's videos. It never sets `published`: a new product stays a draft until the founder
 // sets published = true in the Supabase table editor. ⚠️ While it runs, the page of a published product is empty for a few seconds.
@@ -64,7 +64,7 @@ export function check(dir, h) {
     }
   }
   const engine = []
-  if (h.engine !== undefined) for (const n of ['core', 'run', ...models]) engine.push([n, file(path.join(String(h.engine), `${n}.js`), ['.js'], 'engine')])
+  if (h.engine !== undefined) for (const n of models) engine.push([n, file(path.join(String(h.engine), `${n}.js`), ['.js'], 'engine')])
   return { errs, engine }
 }
 
