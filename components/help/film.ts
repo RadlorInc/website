@@ -37,7 +37,7 @@ const quality = (tier: Tier, boxW: number, logicalW: number, k = TIERS[tier].k) 
 }
 
 /** Loads the film into `box` (portrait: the 9:16 layout of the film). Resolves when the first frame can be drawn; rejects after 20 s or on a load error. */
-export function makeFilm(box: HTMLElement, model: string, tier: Tier, portrait: boolean): Promise<Film> {
+export function makeFilm(box: HTMLElement, model: string, tier: Tier, portrait: boolean, onLost?: () => void): Promise<Film> {
   const LW = portrait ? 1080 : 1920, LH = portrait ? 1920 : 1080
   const f = document.createElement('iframe')
   f.title = '3D video'
@@ -63,6 +63,8 @@ export function makeFilm(box: HTMLElement, model: string, tier: Tier, portrait: 
         // more than one light pass adds frames in a float buffer; phones without float blending show black then
         const gl = w.document.querySelector('canvas')?.getContext('webgl2')
         const blend = Boolean(gl?.getExtension('EXT_color_buffer_float') && gl?.getExtension('EXT_float_blend'))
+        // the phone took the 3D away (memory, a tab in the background): the page changes to still pictures
+        w.document.querySelector('canvas')?.addEventListener('webglcontextlost', (e) => { e.preventDefault(); onLost?.() }, { once: true })
         if (!blend && cur.tier === 'high') { cur = { tier: 'mid', k: TIERS.mid.k }; w.SIM_Q?.(quality('mid', boxW, LW)) }
         ok({
           blend,

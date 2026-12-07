@@ -1,6 +1,7 @@
 // End-to-end test of a 3Dlor help page in a real browser, on a phone size and a desktop size.
 //   node --env-file=.env.local scripts/test-help-e2e.mjs [base url] [brand/product]
-// Default http://localhost:3032 and demo/kitchen (upload one with scripts/help-upload.mjs first).
+// Default http://localhost:3032 and demo/kitchen (upload one with scripts/help-upload.mjs first). BROWSER=webkit|firefox
+// runs it in Safari's or Firefox's engine (npx playwright install webkit firefox).
 // It needs a local database: SUPABASE_URL must be on localhost (it reads the step counts). Playwright: the `playwright`
 // package, or PLAYWRIGHT=<path to its index.mjs>.
 import assert from 'node:assert/strict'
@@ -8,14 +9,16 @@ import assert from 'node:assert/strict'
 const BASE = process.argv[2] || 'http://localhost:3032', PAGE = process.argv[3] || 'demo/kitchen'
 const URL_ = process.env.SUPABASE_URL ?? '', KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
 if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(URL_)) { console.error('SUPABASE_URL must be a local database'); process.exit(2) }
-const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright')
 const db = async (q) => (await fetch(`${URL_}/rest/v1/${q}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } })).json()
 
 const results = []
 async function check(name, fn) {
   try { await fn(); results.push(['✓', name]) } catch (e) { results.push(['✗', name, String(e.message).split('\n')[0]]) }
 }
-const browser = await chromium.launch({ args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] })
+// no autoplay flag: like a phone, sound may start only from a tap
+const NAME = process.env.BROWSER || 'chromium'
+const pw = await import(process.env.PLAYWRIGHT || 'playwright')
+const browser = await pw[NAME].launch(NAME === 'chromium' ? { args: ['--use-angle=metal', '--ignore-gpu-blocklist'] } : {})
 
 for (const size of [{ name: 'phone', viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }, { name: 'desktop', viewport: { width: 1280, height: 900 } }]) {
   const ctx = await browser.newContext(size)
@@ -42,6 +45,9 @@ for (const size of [{ name: 'phone', viewport: { width: 390, height: 844 }, devi
     const t = await clock()
     assert.ok(t >= 18 && t <= 20, `stopped at ${t} s, the step ends at 19.7 s`)
   })
+  await check(`${size.name}: the voice starts with the tap`, async () => {
+    assert.equal(await p.evaluate(() => document.querySelector('#player audio').played.length > 0), true)
+  })
   await check(`${size.name}: Replay step starts the step again`, async () => {
     await p.getByRole('button', { name: /Replay step/ }).click()
     await p.waitForTimeout(1200)
@@ -58,12 +64,21 @@ for (const size of [{ name: 'phone', viewport: { width: 390, height: 844 }, devi
     await p.keyboard.press('Escape')
     await p.getByRole('button', { name: 'Explore in 3D' }).waitFor()
   })
+  await check(`${size.name}: when the phone takes the 3D away, still pictures take over`, async () => {
+    await p.evaluate(() => document.querySelector('#player iframe').contentWindow.document.querySelector('canvas').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext())
+    await p.waitForSelector('#player img[src^="/api/help/still/"]', { timeout: 10000 })
+    assert.equal(await p.locator('#player iframe').count(), 0)
+    await p.reload()   // back to 3D for the next checks
+    await p.locator('section[aria-label="All videos"] li a').nth(1).click()
+    await p.waitForFunction(() => document.querySelector('#player iframe')?.contentWindow?.SIM?.ready, null, { timeout: 30000 })
+    await p.waitForFunction(() => [...document.querySelectorAll('#player button')].some(b => b.textContent === 'Play'), null, { timeout: 20000 })
+  })
   await check(`${size.name}: Pictures only shows the still picture and the captions`, async () => {
     await p.getByRole('button', { name: 'Pictures only' }).click()
     await p.waitForSelector('#player img[src^="/api/help/still/"]')
     assert.equal(await p.locator('#player iframe').count(), 0)
   })
-  await check(`${size.name}: no errors in the console`, async () => { assert.deepEqual(errors, []) })
+  await check(`${size.name}: no errors in the console`, async () => { assert.deepEqual(errors, [], JSON.stringify(errors).slice(0, 400)) })
   await ctx.close()
 }
 
@@ -92,6 +107,7 @@ await check('step counts: play and done were saved (only when HELP_COUNTS=1)', a
 })
 await browser.close()
 
+console.log(`browser: ${NAME}`)
 for (const r of results) console.log(r.join('  '))
 const bad = results.filter(r => r[0] === '✗').length
 console.log(bad ? `${bad} failed` : `all ${results.length} passed`)

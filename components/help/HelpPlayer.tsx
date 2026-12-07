@@ -28,6 +28,14 @@ function send(part: string, kind: Kind) {
   void fetch('/api/help/event', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {})
 }
 
+// a problem the player ran into, for the server log only (a fixed word and the model id; no cookie, no ID)
+type Problem = 'film-load' | 'context-lost' | 'too-slow' | 'audio'
+function report(kind: Problem, model: string) {
+  const body = JSON.stringify({ kind, model })
+  try { if (navigator.sendBeacon?.('/api/help/log', new Blob([body], { type: 'application/json' }))) return } catch { /* fall through */ }
+  void fetch('/api/help/log', { method: 'POST', body, headers: { 'Content-Type': 'application/json' }, keepalive: true }).catch(() => {})
+}
+
 const ms = () => performance.now()
 const VIEW0 = { az: 0, el: 0, zoom: 1 }
 
@@ -95,7 +103,8 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     setLoading(true)
     try {
       const tier = film.current.tier ?? firstTier()
-      const f = await makeFilm(wrap.current, v.model_id, tier, !matchMedia('(min-width: 640px)').matches)
+      const f = await makeFilm(wrap.current, v.model_id, tier, !matchMedia('(min-width: 640px)').matches,
+        () => { report('context-lost', v.model_id); dropFilm(); setMode('still') })
       sharp.current ??= sharpness(f.blend || tier !== 'high' ? tier : 'mid')
       const q = sharp.current.get()
       f.set(q.tier, q.k)
@@ -103,6 +112,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
       sharp.current.reset()
       return '3d'
     } catch {
+      report('film-load', v.model_id)
       dropFilm()
       return 'still'
     } finally { setLoading(false) }
@@ -112,7 +122,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
   function adapt(stamp: number) {
     const r = sharp.current?.tick(stamp)
     if (!r) return
-    if (r === 'still') { dropFilm(); setMode('still'); return }
+    if (r === 'still') { report('too-slow', video.model_id); dropFilm(); setMode('still'); return }
     film.current.tier = r.tier
     film.current.f?.set(r.tier, r.k)
   }
@@ -136,21 +146,27 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     if (from >= Math.min(until, v.duration_s) - 0.05) { from = part && v.id === video.id ? part.start_s : 0; until = part && v.id === video.id ? part.end_s : Infinity }
     if (explore) leaveExplore()
     stopAt.current = until; dur.current = v.duration_s
-    const m = await setup(v)
-    setMode(m)
-    film.current.f?.render(from)
-    hold(from); clk.current.running = true
+    // the sound starts here, inside the tap, before anything waits: iPhones play sound only from a tap. While the 3D
+    // film loads, the step's still picture shows; the film then joins at the voice's time.
     const a = audio.current
     clk.current.audioOk = false
+    let sound: Promise<void> | null = null
     if (a && v.audio_path) {
       const src = `/api/help/audio/${v.id}`
       if (!a.src.endsWith(src)) a.src = src
       a.currentTime = from
-      try { await a.play(); clk.current.audioOk = true } catch { /* no voice: the timer runs the video */ }
+      sound = a.play()
     }
+    hold(from); clk.current.running = true
     setPlaying(true)
-    sharp.current?.reset()
+    if (mode === 'idle') setMode(weakPhone() ? 'still' : '3d')
     cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(tick)
+    if (sound) sound.then(() => { if (clk.current.running) { hold(a!.currentTime); clk.current.audioOk = true } else a!.pause() })
+      .catch((e: Error) => { if (e?.name !== 'AbortError') report('audio', v.model_id) })   // no voice: the timer runs the video (AbortError: the page itself stopped it)
+    const m = await setup(v)
+    setMode(m)
+    if (!clk.current.running) film.current.f?.still(time()); else film.current.f?.render(time())
+    sharp.current?.reset()
   }
 
   // the voice stopped early (missing file, or shorter than the script): the page's timer runs on from there
@@ -160,12 +176,12 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     clk.current.audioOk = false; hold(at)
   }
 
-  function pause(at = time()) {
+  function pause(at = time(), sharpen = true) {
     hold(at); clk.current.running = false
     audio.current?.pause()
     cancelAnimationFrame(raf.current)
     setPlaying(false); setT(at)
-    film.current.f?.still(at)   // the paused frame at full quality
+    if (sharpen) film.current.f?.still(at)   // the paused frame at full quality
   }
 
   function seek(at: number) {
@@ -182,7 +198,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
 
   function choose(v: Video, p: Part | null) {
     leavePart()
-    pause(p?.start_s ?? 0)
+    pause(p?.start_s ?? 0, false)   // a new step plays at once: no full-quality frame in between
     setVideo(v); setPart(p); setT(p?.start_s ?? 0)
     if (p) {
       count(p.id, played.current.has(p.id) ? 'replay' : 'play')
@@ -275,7 +291,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
         <h2 className="text-lg font-semibold">{video.title}{part && <span className="text-muted"> · {part.title}</span>}</h2>
         <div ref={wrap} className={`relative mx-auto mt-2 w-full overflow-hidden rounded-xl bg-[#e8e4dc] text-[#2a2521] ${portrait ? 'aspect-[9/16]' : 'aspect-video'}`}
           style={portrait ? { maxWidth: 'calc(72vh * 9 / 16)' } : undefined}>
-          {mode === 'still' && (stillPart
+          {(mode === 'still' || loading) && (stillPart
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={`/api/help/still/${stillPart.id}`} alt={stillPart.title} className="absolute inset-0 h-full w-full object-contain" />
             : <p className="absolute inset-0 grid place-items-center p-6 text-center text-xl font-semibold">{step?.caption?.title ?? video.title}</p>)}
