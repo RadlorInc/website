@@ -33,12 +33,16 @@ export default async function HelpPage({ params, searchParams }: Props) {
   const hits = q ? search(index(p), q) : []
   return (
     // the page spans the screen so the player can be as large as the screen allows; text keeps a readable width
-    <main id="main" className="mx-auto w-full max-w-[1760px] px-3 py-5 sm:px-6 sm:py-8">
+    // .rl-paper: the website's paper look (globals.css), the same as every company page
+    <main id="main" className="rl-paper mx-auto w-full max-w-[1760px] px-3 py-5 sm:px-6 sm:py-8">
       <div className="mx-auto max-w-3xl">
-        <p className="text-sm text-muted">{p.brand_name}</p>
-        <h1 className="font-display text-3xl sm:text-4xl">{p.product_name} help videos</h1>
+        <p className="font-medium text-muted">{p.brand_name}</p>
+        <h1 className="mt-1 text-[2rem] font-semibold leading-[1.05] tracking-[-0.045em] sm:text-5xl">{p.product_name} help videos</h1>
       </div>
       <HelpPlayer product={p} initialQuery={q} initialHits={hits} initialPart={one(sp.part)} counts={process.env.HELP_COUNTS === '1'} />
+      <footer className="mx-auto mt-16 max-w-3xl border-t border-line pt-6 text-sm text-muted">
+        Help videos made with <a href="/3dlor" className="rl-link text-accent">3Dlor</a> by Radlor.
+      </footer>
     </main>
   )
 }

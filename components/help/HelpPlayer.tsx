@@ -270,7 +270,9 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
   const partLink = (p: Part) => `?part=${p.id}#player`
   const click = (v: Video, p: Part) => (e: React.MouseEvent) => { e.preventDefault(); choose(v, p) }
   const stillPart = video.parts.find(p => p.still_path && p.start_s <= t && t < p.end_s)   // never another part's picture
-  const btn = 'rounded-lg border border-line px-3 py-2 text-sm'
+  // the website's buttons (app/(site)/3dlor): inside .rl-paper an rl-cta is a square black button, rl-cta-quiet an outline one
+  const btn = 'rl-cta rl-cta-quiet inline-flex min-h-11 items-center border border-line px-4 text-sm font-medium hover:border-foreground transition-colors'
+  const primaryBtn = 'rl-cta inline-flex min-h-11 items-center px-5 font-medium'
 
   return (
     <>
@@ -279,8 +281,8 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
         <label htmlFor="help-q" className="sr-only">Ask a question about the {product.product_name}</label>
         <input id="help-q" name="q" type="search" value={query} onChange={e => setQuery(e.target.value)} maxLength={200}
           placeholder="Ask a question, like “how do I clean the filter”" autoComplete="off" enterKeyHint="search"
-          className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-3 text-base text-foreground placeholder:text-muted" />
-        <button type="submit" className="rounded-lg bg-accent px-4 py-3 font-semibold text-on-accent">Search</button>
+          className="min-h-11 min-w-0 flex-1 border border-line bg-surface px-3 py-3 text-base text-foreground placeholder:text-muted focus:border-foreground focus:outline-none" />
+        <button type="submit" className={primaryBtn}>Search</button>
       </form>
 
       <div aria-live="polite" className="mt-4">
@@ -292,7 +294,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
                 const { v, p } = partOf.get(h.partId)!
                 return (
                   <li key={h.partId}>
-                    <a href={partLink(p)} onClick={click(v, p)} className="block rounded-lg border border-line bg-surface p-3 hover:border-accent">
+                    <a href={partLink(p)} onClick={click(v, p)} className="block border border-line bg-surface p-3 transition-colors hover:border-foreground">
                       <span className="font-semibold">{p.title}</span>
                       <span className="block text-sm text-muted">{v.title} · {clock(p.start_s)}–{clock(p.end_s)}</span>
                     </a>
@@ -310,15 +312,20 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
           turned) less room is kept for the title and the controls. */}
       <section id="player" aria-label="Video player" className="mx-auto mt-6 scroll-mt-2 [--keep:130px] [@media(max-height:500px)]:[--keep:92px]"
         style={{ width: portrait ? 'min(100%, calc((100svh - 150px) * 9 / 16))' : 'min(100%, calc((100svh - var(--keep)) * 16 / 9))' }}>
-        <h2 className="line-clamp-2 text-base font-semibold sm:text-lg [@media(max-height:500px)]:line-clamp-1">{video.title}{part && <span className="text-muted"> · {part.title}</span>}</h2>
-        <div ref={wrap} className={`relative mt-2 w-full overflow-hidden rounded-xl bg-[#e8e4dc] text-[#2a2521] ${portrait ? 'aspect-[9/16]' : 'aspect-video'}`}>
+        <h2 className="line-clamp-2 text-base font-semibold tracking-[-0.01em] sm:text-lg [@media(max-height:500px)]:line-clamp-1">{video.title}{part && <span className="text-muted"> · {part.title}</span>}</h2>
+        {/* the website's film frame (.mv-film): a paper border and a soft shadow */}
+        <div ref={wrap} className={`relative mt-2 w-full overflow-hidden border-[6px] border-[#fdfcf8] bg-[#e8e4dc] text-[#2a2521] shadow-[0_2px_3px_#0002,0_34px_48px_-26px_#3a2c1885] sm:border-8 ${portrait ? 'aspect-[9/16]' : 'aspect-video'}`}>
           {(mode === 'still' || loading) && (stillPart
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={`/api/help/still/${stillPart.id}`} alt={stillPart.title} className="absolute inset-0 h-full w-full object-contain" />
             : <p className="absolute inset-0 grid place-items-center p-6 text-center text-xl font-semibold">{step?.caption?.title ?? video.title}</p>)}
           {mode === 'idle' && (
-            <button type="button" onClick={() => (part ? choose(video, part) : play())} className="absolute inset-0 z-10 grid place-items-center text-lg font-semibold">
-              <span className="rounded-full bg-[#2a2521] px-5 py-3 text-white">▶ Play{part ? ` “${part.title}”` : ''}</span>
+            <button type="button" onClick={() => (part ? choose(video, part) : play())} aria-label={`Play${part ? ` “${part.title}”` : ''}`}
+              className="absolute inset-0 z-10 grid place-items-center content-center gap-3 font-medium">
+              <span aria-hidden="true" className="grid h-20 w-20 place-items-center rounded-full bg-[#16181b] text-white transition-transform hover:scale-105">
+                <svg viewBox="0 0 24 24" className="ml-1 h-8 w-8" fill="currentColor"><path d="M7 4.5v15l12-7.5z" /></svg>
+              </span>
+              {part && <span aria-hidden="true" className="max-w-[80%] bg-[#fdfcf8]/90 px-3 py-1 text-sm text-[#16181b]">{part.title}</span>}
             </button>
           )}
           {explore && (
@@ -327,7 +334,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
               onWheel={e => turn(0, 0, Math.exp(e.deltaY * 0.001))} onKeyDown={onKey}
               className="absolute inset-0 z-10 cursor-grab touch-none outline-offset-[-3px] active:cursor-grabbing">
               <span className="pointer-events-none absolute inset-x-0 top-2 text-center text-sm">
-                <span className="rounded-full bg-[#2a2521]/85 px-3 py-1 text-white">Drag to turn · pinch to zoom</span>
+                <span className="bg-[#16181b]/85 px-3 py-1 text-white">Drag to turn · pinch to zoom</span>
               </span>
             </div>
           )}
@@ -336,13 +343,13 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
         </div>
         {/* the 3D film shows its own captions; the still pictures need these */}
         {cc && step?.caption && mode === 'still' && (
-          <div className="mt-2 rounded-lg bg-surface p-3" aria-live={video.audio_path ? 'off' : 'polite'}>
+          <div className="mt-2 border border-line bg-surface p-3" aria-live={video.audio_path ? 'off' : 'polite'}>
             {step.caption.title && <p className="font-semibold">{step.caption.title}</p>}
             {step.caption.body && <p className="text-muted">{step.caption.body}</p>}
           </div>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => (playing ? pause() : play())} className="rounded-lg border border-line px-4 py-2 font-semibold">
+          <button type="button" onClick={() => (playing ? pause() : play())} className={`${primaryBtn} min-w-24 justify-center`}>
             {playing ? 'Pause' : 'Play'}
           </button>
           <input type="range" min={0} max={video.duration_s} step={0.1} value={t} aria-label="Position in the video"
@@ -369,13 +376,13 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
       <section aria-label="All videos" className="mx-auto mt-10 grid max-w-6xl gap-8 [grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))]">
         {product.videos.map(v => (
           <article key={v.id}>
-            <h2 className="text-xl font-semibold">{v.title}</h2>
+            <h2 className="text-xl font-semibold tracking-[-0.02em]">{v.title}</h2>
             <p className="text-sm text-muted">{clock(v.duration_s)}</p>
-            <ol className="mt-2 divide-y divide-line rounded-xl border border-line">
+            <ol className="mt-3 divide-y divide-line border border-line bg-surface">
               {v.parts.map((p, i) => (
-                <li key={p.id} className={`p-3 ${part?.id === p.id ? 'bg-surface' : ''}`}>
+                <li key={p.id} className={`p-3 ${part?.id === p.id ? 'bg-[#efe9dc] shadow-[inset_3px_0_0_var(--foreground)]' : ''}`}>
                   <a href={partLink(p)} onClick={click(v, p)} aria-current={part?.id === p.id ? 'true' : undefined}
-                    className="flex items-baseline justify-between gap-3 font-semibold hover:text-accent">
+                    className="flex items-baseline justify-between gap-3 font-medium hover:text-accent">
                     <span><span className="text-muted tabular-nums">{i + 1}.</span> {p.title}</span>
                     <span className="shrink-0 text-sm tabular-nums text-muted">▶ {clock(p.start_s)}</span>
                   </a>
