@@ -32,9 +32,12 @@ export default async function HelpPage({ params, searchParams }: Props) {
   const q = one(sp.q).trim()
   const hits = q ? search(index(p), q) : []
   return (
-    <main id="main" className="mx-auto max-w-3xl px-4 py-6 sm:py-10">
-      <p className="text-sm text-muted">{p.brand_name}</p>
-      <h1 className="font-display text-3xl sm:text-4xl">{p.product_name} help videos</h1>
+    // the page spans the screen so the player can be as large as the screen allows; text keeps a readable width
+    <main id="main" className="mx-auto w-full max-w-[1760px] px-3 py-5 sm:px-6 sm:py-8">
+      <div className="mx-auto max-w-3xl">
+        <p className="text-sm text-muted">{p.brand_name}</p>
+        <h1 className="font-display text-3xl sm:text-4xl">{p.product_name} help videos</h1>
+      </div>
       <HelpPlayer product={p} initialQuery={q} initialHits={hits} initialPart={one(sp.part)} counts={process.env.HELP_COUNTS === '1'} />
     </main>
   )

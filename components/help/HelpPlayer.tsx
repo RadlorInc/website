@@ -75,8 +75,9 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
   const tl: TimedStep[] = lines[video.id]
   const step = tl[stepAt(tl, t)]
 
-  // the film's layout (9:16 under 640 px, else 16:9) is fixed when it loads: when the phone turns across that line, the
-  // film loads again in the new layout, at the same second (the files come from the browser cache)
+  // the film's layout (9:16 under 640 px: a phone held upright; else 16:9, also a tablet held upright, where the model
+  // shows larger than in 9:16) is fixed when it loads: when the screen crosses 640 px (a phone turns), the film loads again
+  // in the new layout, at the same second (the files come from the browser cache)
   const relayout = useRef(() => {})
   relayout.current = () => {
     if (!film.current.f) return
@@ -273,6 +274,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
 
   return (
     <>
+      <div className="mx-auto max-w-3xl">
       <form role="search" onSubmit={onSearch} action="" method="get" className="mt-6 flex gap-2">
         <label htmlFor="help-q" className="sr-only">Ask a question about the {product.product_name}</label>
         <input id="help-q" name="q" type="search" value={query} onChange={e => setQuery(e.target.value)} maxLength={200}
@@ -301,11 +303,15 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
           </section>
         ) : <p className="text-muted">No exact match. Here are all the videos.</p>)}
       </div>
+      </div>
 
-      <section id="player" aria-label="Video player" className="mt-6 scroll-mt-4">
-        <h2 className="text-lg font-semibold">{video.title}{part && <span className="text-muted"> · {part.title}</span>}</h2>
-        <div ref={wrap} className={`relative mx-auto mt-2 w-full overflow-hidden rounded-xl bg-[#e8e4dc] text-[#2a2521] ${portrait ? 'aspect-[9/16]' : 'aspect-video'}`}
-          style={portrait ? { maxWidth: 'calc(72vh * 9 / 16)' } : undefined}>
+      {/* As large as the screen allows: the full width, but never taller than the screen less the title line and the
+          controls, so the whole player shows at once (9:16 on a phone held upright, else 16:9). On a short screen (a phone
+          turned) less room is kept for the title and the controls. */}
+      <section id="player" aria-label="Video player" className="mx-auto mt-6 scroll-mt-2 [--keep:130px] [@media(max-height:500px)]:[--keep:92px]"
+        style={{ width: portrait ? 'min(100%, calc((100svh - 150px) * 9 / 16))' : 'min(100%, calc((100svh - var(--keep)) * 16 / 9))' }}>
+        <h2 className="line-clamp-2 text-base font-semibold sm:text-lg [@media(max-height:500px)]:line-clamp-1">{video.title}{part && <span className="text-muted"> · {part.title}</span>}</h2>
+        <div ref={wrap} className={`relative mt-2 w-full overflow-hidden rounded-xl bg-[#e8e4dc] text-[#2a2521] ${portrait ? 'aspect-[9/16]' : 'aspect-video'}`}>
           {(mode === 'still' || loading) && (stillPart
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={`/api/help/still/${stillPart.id}`} alt={stillPart.title} className="absolute inset-0 h-full w-full object-contain" />
@@ -360,7 +366,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
           }} />
       </section>
 
-      <section aria-label="All videos" className="mt-10 space-y-8">
+      <section aria-label="All videos" className="mx-auto mt-10 grid max-w-6xl gap-8 [grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))]">
         {product.videos.map(v => (
           <article key={v.id}>
             <h2 className="text-xl font-semibold">{v.title}</h2>
