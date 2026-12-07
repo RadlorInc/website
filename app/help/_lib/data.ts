@@ -55,3 +55,28 @@ export async function getProduct(brand: string, product: string): Promise<Produc
       .sort((a, b) => a.position - b.position),
   }
 }
+
+/** One product card on a brand's page (/help/<brand>). */
+export type Card = { slug: string; name: string; videos: number; seconds: number; first: string; stillPart: string | null }
+type BrandRow = { product_slug: string; product_name: string; brand_name: string
+  v3d_help_videos: { position: number; title: string; duration_s: number; v3d_help_parts: { id: string; position: number; still_path: string | null }[] }[] }
+
+/** Every published product of a brand, A to Z, with the still of its first step for the card. Null: no such brand. */
+export async function getBrand(brand: string): Promise<{ name: string; cards: Card[] } | null> {
+  if (!configured() || !SLUG.test(brand) || brand.length > 60) return null
+  const sel = 'product_slug,product_name,brand_name,v3d_help_videos(position,title,duration_s,v3d_help_parts(id,position,still_path))'
+  const rows = await anon<BrandRow[]>(`v3d_help_products?select=${sel}&brand_slug=eq.${brand}&order=product_name.asc&limit=200`)
+  if (!rows.length) return null
+  return {
+    name: rows[0].brand_name,
+    cards: rows.map(r => {
+      const vids = [...r.v3d_help_videos].sort((a, b) => a.position - b.position)
+      const parts = vids.flatMap(v => [...v.v3d_help_parts].sort((a, b) => a.position - b.position))
+      return {
+        slug: r.product_slug, name: r.product_name, videos: vids.length,
+        seconds: vids.reduce((n, v) => n + Number(v.duration_s), 0), first: vids[0]?.title ?? '',
+        stillPart: parts.find(p => p.still_path)?.id ?? null,
+      }
+    }).filter(c => c.videos > 0),
+  }
+}
