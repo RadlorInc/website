@@ -90,12 +90,34 @@ test('sharpness: smooth frames raise the pixels to every pixel, then stop', () =
   feed(c, 16, 20000)
   assert.equal(c.get().k, 1)
 })
-test('sharpness: slow frames lower the pixels, then the tier, then still pictures', () => {
-  const c = sharpness('mid')
-  feed(c, 50, 4000)
-  assert.equal(c.get().tier, 'mid'); assert.ok(c.get().k < 0.55)
-  assert.equal(feed(c, 50, 60000), 'still')
-  assert.ok(c.get().k >= FLOOR)
+// a phone model: frame time from the drawing load (pixels² × tier cost), never under its screen's own frame time
+const COST = { high: 1.6, mid: 1, low: 0.7, min: 0.5 } as const
+function run(start: 'high' | 'mid', gpu: number, screen: number, ms: number) {
+  const c = sharpness(start); let still = false
+  for (const end = clockMs + ms; clockMs < end;) {
+    const q = c.get(), load = gpu * q.k * q.k * COST[q.tier]
+    clockMs += Math.max(screen, load)
+    if (c.tick(clockMs, load / 3) === 'still') { still = true; break }
+  }
+  return { ...c.get(), still, held: c.heldMs() }
+}
+test('sharpness: a screen held at 24, 30 or 48 Hz keeps its tier and never falls to stills', () => {
+  for (const screen of [41.7, 33.3, 20.8]) {
+    const r = run('mid', 10, screen, 60000)
+    assert.equal(r.still, false, `screen ${screen}`); assert.equal(r.tier, 'mid', `screen ${screen}`)
+  }
+})
+test('sharpness: real load steps down until the frames are smooth, and stays in 3D', () => {
+  const r = run('high', 120, 16.7, 60000)
+  assert.equal(r.still, false)
+  assert.ok(120 * r.k * r.k * COST[r.tier] <= 40, JSON.stringify(r))
+})
+test('sharpness: a phone too weak even at the lowest setting gets still pictures, within 15 s', () => {
+  const t0 = clockMs; assert.equal(run('mid', 3000, 16.7, 15000).still, true); assert.ok(clockMs - t0 <= 15000)
+})
+test('sharpness: a held 30 Hz screen with heavy drawing changes nothing either way', () => {
+  const r = run('mid', 34, 33.3, 30000)
+  assert.equal(r.still, false); assert.equal(r.tier, 'mid')
 })
 test('sharpness: a level that was too slow is not tried again', () => {
   const c = sharpness('mid')
@@ -107,12 +129,3 @@ test('sharpness: a level that was too slow is not tried again', () => {
   assert.deepEqual([DOWN.high, DOWN.mid, DOWN.low, DOWN.min], ['mid', 'low', 'min', null])
 })
 
-test('sharpness: a screen held at 30 a second is never slow, and sharpens while the drawing is light', () => {
-  const c = sharpness('mid')
-  const feedW = (gap: number, work: number, ms: number) => { let last = null; for (const end = clockMs + ms; clockMs < end; clockMs += gap) { const r = c.tick(clockMs, work); if (r) last = r } return last }
-  feedW(33.3, 2, 20000)
-  assert.equal(c.get().tier, 'mid'); assert.equal(c.get().k, 1)
-  const d = sharpness('mid')
-  for (const end = clockMs + 20000; clockMs < end; clockMs += 33.3) assert.notEqual(d.tick(clockMs, 20), 'still')
-  assert.equal(d.get().tier, 'mid'); assert.equal(d.get().k, 0.55)   // heavy drawing at 30: no change either way
-})

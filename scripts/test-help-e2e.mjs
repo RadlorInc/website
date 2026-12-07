@@ -120,6 +120,50 @@ await check('step counts: play and done were saved (only when HELP_COUNTS=1)', a
   const kinds = new Set(rows.map(r => r.kind))
   assert.ok(kinds.has('play') && kinds.has('done') && kinds.has('replay'), JSON.stringify(rows))
 })
+// a phone whose screen is held at 24 or 30 a second (Low Power Mode, battery saver): the player must stay in 3D
+for (const hz of [24, 30]) await check(`a screen held at ${hz} Hz stays in 3D`, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })
+  await ctx.addInitScript((hz) => {
+    const q = []; let on = false
+    window.requestAnimationFrame = (f) => { q.push(f); if (!on) { on = true; setTimeout(function go() { const t = performance.now(), a = q.splice(0); a.forEach(g => g(t)); if (q.length) setTimeout(go, 1000 / hz); else on = false }, 1000 / hz) } return q.length }
+    window.cancelAnimationFrame = () => {}
+  }, hz)
+  const p = await ctx.newPage()
+  await p.goto(`${BASE}/help/${PAGE}`)
+  await p.locator('section[aria-label="All videos"] li a').nth(1).click()
+  await p.waitForFunction(() => document.querySelector('#player iframe')?.contentWindow?.SIM?.ready, null, { timeout: 30000 })
+  await p.waitForTimeout(9000)
+  assert.equal(await p.locator('#player iframe').count(), 1, 'fell to still pictures')
+  await ctx.close()
+})
+await check('turning the phone loads the film in the new layout', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })
+  const p = await ctx.newPage()
+  await p.goto(`${BASE}/help/${PAGE}`)
+  await p.locator('section[aria-label="All videos"] li a').nth(1).click()
+  await p.waitForFunction(() => document.querySelector('#player iframe')?.width === '1080' && document.querySelector('#player iframe').contentWindow?.SIM?.ready, null, { timeout: 30000 })
+  await p.setViewportSize({ width: 844, height: 390 })
+  await p.waitForFunction(() => document.querySelector('#player iframe')?.width === '1920' && document.querySelector('#player iframe').contentWindow?.SIM?.ready, null, { timeout: 30000 })
+  assert.equal(await p.locator('#player iframe').count(), 1)
+  await ctx.close()
+})
+await check('30 video changes: still one 3D film, no lost 3D, no errors', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true })
+  const p = await ctx.newPage(); const errs = []
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()))
+  await p.goto(`${BASE}/help/${process.env.MULTI || 'acme/home-kit'}`)
+  const n = await p.locator('section[aria-label="All videos"] article').count()
+  assert.ok(n >= 2, 'needs a product with 2 or more videos (MULTI=brand/product)')
+  for (let i = 0; i < 30; i++) {
+    await p.locator('section[aria-label="All videos"] article').nth(i % n).locator('li a').nth(i % 3).click()
+    await p.waitForFunction(() => document.querySelector('#player iframe')?.contentWindow?.SIM?.ready, null, { timeout: 30000 })
+  }
+  await p.waitForTimeout(1500)
+  assert.equal(await p.locator('#player iframe').count(), 1)
+  assert.equal(await p.locator('#player img[src^="/api/help/still/"]').count(), 0, 'fell to still pictures')
+  assert.deepEqual(errs, [], JSON.stringify(errs).slice(0, 300))
+  await ctx.close()
+})
 await browser.close()
 
 console.log(`browser: ${NAME}`)

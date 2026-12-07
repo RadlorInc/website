@@ -75,14 +75,27 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
   const tl: TimedStep[] = lines[video.id]
   const step = tl[stepAt(tl, t)]
 
+  // the film's layout (9:16 under 640 px, else 16:9) is fixed when it loads: when the phone turns across that line, the
+  // film loads again in the new layout, at the same second (the files come from the browser cache)
+  const relayout = useRef(() => {})
+  relayout.current = () => {
+    if (!film.current.f) return
+    const v = video
+    dropFilm()
+    requestAnimationFrame(() => void setup(v).then(m => {
+      setMode(m)
+      if (clk.current.running) film.current.f?.render(time()); else film.current.f?.still(time())
+    }))
+  }
   useEffect(() => {
     const mq = matchMedia('(min-width: 640px)')
     const set = () => setPortrait(!mq.matches)
     set()
-    mq.addEventListener('change', set)
+    const turned = () => { set(); relayout.current() }
+    mq.addEventListener('change', turned)
     const fit = () => film.current.f?.fit()
     addEventListener('resize', fit)
-    return () => { mq.removeEventListener('change', set); removeEventListener('resize', fit) }
+    return () => { mq.removeEventListener('change', turned); removeEventListener('resize', fit) }
   }, [])
 
   // ---------- the clock: the voice file when it plays, else the page's own timer ----------

@@ -93,38 +93,59 @@ export function makeFilm(box: HTMLElement, model: string, tier: Tier, portrait: 
 /**
  * Sharpness control: call tick(now, work) each frame (work = ms the frame's drawing took). Every 1.5 s it looks at the
  * middle frame time and the middle drawing time:
- *   · slow: frames slower than 25 a second (> 40 ms) → fewer pixels (k − 0.15); at the tier's floor, the next tier down
- *     (fewer shadows); below 'min' it answers 'still' (still pictures);
- *   · room to spare → more pixels (k + 0.1), up to every pixel: 60 a second (≤ 19 ms), or a screen held at 30 a second
- *     (iPhone / iPad in Low Power Mode) while the drawing takes under a quarter of the frame.
- * A screen held at 30 a second is never "slow": 30 is smooth for these films (7 Dec: an iPad at 30 fell to stills).
- * A pixel level that was too slow becomes the ceiling, so the picture does not keep going up and down.
+ *   · room to spare → more pixels (k + 0.1), up to every pixel: 60 a second (≤ 19 ms), or a held frame rate (see below)
+ *     while the drawing takes under a quarter of the frame;
+ *   · slow (fewer than 25 frames a second) → it TRIES less work: fewer pixels (k − 0.15), at the tier's floor the next
+ *     tier down. The next window shows whether that helped. If the frame time did not get at least 10% better, the slow
+ *     frames are the phone's own limit (Low Power Mode, battery saver, a 24 / 30 / 48 Hz screen), not our drawing: the
+ *     old setting comes back and that frame time counts as the phone's normal from then on. Below 'min' with real load:
+ *     'still' (still pictures).
+ * So no frame-rate number is fixed in here: any held rate is found by trying (7 Dec 2026: an iPad held at 30 a second fell
+ * to stills under the old fixed rule). A pixel level that was really too slow becomes the ceiling.
  */
 export const FLOOR = 0.24
 export function sharpness(start: Tier) {
+  type Q = { tier: Tier; k: number; ceil: number }
   let tier = start, k = TIERS[start].k, ceil = 1, since = 0, dts: number[] = [], works: number[] = [], last = 0, lastMid = 0
+  let held = 0                                       // the phone's own frame time limit, once found (ms)
+  let trial: (Q & { mid: number }) | null = null     // the setting before a step down, until the next window judges it
   const out = () => ({ tier, k: Math.round(k * 100) / 100 })
   const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1]
   return {
     get: out,
-    /** the middle frame time of the last window (ms), for the problem log */
+    /** the middle frame time of the last window (ms), and the phone's held limit if found, for the problem log */
     frameMs: () => Math.round(lastMid),
+    heldMs: () => Math.round(held),
     reset() { since = last = 0; dts = []; works = [] },
     tick(now: number, work = 0): ReturnType<typeof out> | 'still' | null {
       if (last) { dts.push(now - last); works.push(work) }
       last = now
       if (!since) since = now
-      if (now - since < 1500 || dts.length < 20) return null
+      // a window: 1.5 s with 12 frames, or 3 s with 3 frames (very slow phones give few frames)
+      const span = now - since
+      if (!((span >= 1500 && dts.length >= 12) || (span >= 3000 && dts.length >= 3))) return null
       const mid = med(dts), w = med(works)
       lastMid = mid; since = now; dts = []; works = []
-      const room = mid <= 19 || (mid <= 36 && w < mid / 4)
+      if (trial) {
+        const t = trial; trial = null
+        // no better and still 22 a second or more: the phone's own limit (no screen holds lower). Slower than that and no
+        // better: a weak phone, so it goes on down (to still pictures at the end).
+        if (mid > t.mid * 0.9 && t.mid <= 45) { held = Math.max(held, t.mid); tier = t.tier; k = t.k; ceil = t.ceil; return out() }
+        ceil = Math.max(FLOOR, t.k - 0.05)          // real load: keep the lighter setting, never go back above it
+      }
+      const slow = mid > 40 && !(held && mid <= held * 1.15)
+      const room = !slow && w < mid / 4 && (mid <= 19 || mid <= 36 || (held > 0 && mid <= held * 1.15))
       if (room && k < ceil - 0.01) { k = Math.min(ceil, k + 0.1); return out() }
-      if (mid > 40) {
-        ceil = Math.max(FLOOR, k - 0.05)
-        if (k - 0.15 >= FLOOR) { k -= 0.15; return out() }
+      if (slow && mid > 90) {                        // under 11 a second: no screen holds that low, so no trial: a tier down at once
         const next = DOWN[tier]
         if (!next) return 'still'
         tier = next; k = Math.min(k, TIERS[next].k); ceil = 1; return out()
+      }
+      if (slow) {
+        if (k - 0.15 >= FLOOR) { trial = { tier, k, ceil, mid }; k -= 0.15; return out() }
+        const next = DOWN[tier]
+        if (!next) return 'still'
+        trial = { tier, k, ceil, mid }; tier = next; k = Math.min(k, TIERS[next].k); ceil = 1; return out()
       }
       return null
     },
