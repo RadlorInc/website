@@ -1,3 +1,4 @@
+import { HELP_COUNTS_ON, HELP_COUNTS_TEXT } from '@/content/legal'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { APP_NAME, COMPANY, SITE_URL, SUPPORT_EMAIL } from '@/site'
@@ -7,7 +8,7 @@ import { ART } from '@/components/scroll/art'
 export const metadata: Metadata = {
   title: 'Privacy on this website',
   description:
-    'radlor.com runs no analytics, loads nothing from a third party and sets no cookie unless you sign in to 3Dlor. This page says exactly what does and does not happen when you read it, sign up or pay.',
+    `radlor.com runs no analytics${HELP_COUNTS_ON ? ' service' : ''}, loads nothing from a third party and sets no cookie unless you sign in to 3Dlor. This page says exactly what does and does not happen when you read it, sign up or pay.`,
   alternates: { canonical: '/privacy' },
 }
 
@@ -67,7 +68,7 @@ export default function Privacy() {
       <div className="rl-prose prose mt-10">
         <h2>What this website does not do</h2>
         <p>
-          It runs no analytics. It loads nothing from anyone else&rsquo;s server. It sets no cookies while
+          {HELP_COUNTS_ON ? <>It uses no analytics service (<a href="#help-pages" className="rl-link">3Dlor help pages</a> count steps, nothing more).</> : 'It runs no analytics.'} It loads nothing from anyone else&rsquo;s server. It sets no cookies while
           you read it. The one exception is the sign-in for{' '}
           <a href="#3dlor" className="rl-link">3Dlor</a>, which sets one cookie, and only
           after you sign in.
@@ -134,6 +135,12 @@ export default function Privacy() {
           <code>v3d_pending</code>, holds your email for 15 minutes. Both are needed for the sign-in.
           Neither is used for tracking or analytics, and the sign-out button deletes them.
         </p>
+        {HELP_COUNTS_ON && (
+          <>
+            <h2 id="help-pages">3Dlor help pages</h2>
+            <p>{HELP_COUNTS_TEXT}</p>
+          </>
+        )}
         <p>
           For an order we store what you type in the form (company, your name, phone, website, product,
           video topics, languages, brand colors, links and notes), the files you upload (product photos,

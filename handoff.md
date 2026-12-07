@@ -103,6 +103,110 @@
 >   lost "Placement check", "Camera chapters" and "Ages 3–18".
 
 
+## 3Dlor help pages: live 3D player (2026-12-07, branch `preview/3dlor-help-page`, not merged, not pushed)
+
+Founder, 7 Dec: the help page plays the real 3Dlor film live in 3D on every phone (no MP4 stored), with tap-to-step,
+"Explore in 3D" and step counts. The 23 Nov page expected a player (`core.js`, `run.js`, `M3`) that never existed;
+this replaces it with the film engine of the samples (`video_ads/product-3d-test/samples/_shared/engine.js`).
+- **Make a product folder:** `node video_ads/product-3d-test/samples/_shared/help-export.mjs <sample dir> <out dir> [brand_slug brand_name product_slug product_name]`
+  → `help.json`, `script.json` (one step per part), `voice.m4a` (from `mix.wav`), step stills, `engine/<model>.js` (the whole
+  film in one minified file, ~940 KB, ~330 KB gzip, no comments). Then `scripts/help-upload.mjs <out dir>` as before.
+- **Player:** `components/help/film.ts` loads the film in a same-origin `srcdoc` frame (fixed 1920×1080, or 1080×1920 under
+  640 px) scaled to the box; the page's voice clock calls `SIM.render(t)` each frame. The film shows its own captions and
+  labels; the caption box below shows only with still pictures.
+- **Tiers:** `high` (2 sub-frames, 4 shadow lights), `mid` (1, key shadow), `low` (smaller shadows, no MSAA), `min` (no
+  shadows), then still pictures. Start: `firstTier()` (≤3 GB or ≤4 cores → low; touch → mid; else high); no float
+  blending → never `high`.
+- **Sharpness control (`sharpness()` in `film.ts`):** every 1.5 s, middle frame time ≤ 19 ms → 10% more pixels (up to
+  every pixel, density counted up to 3×); > 24 ms → 15% fewer, then the next tier down, then still pictures. A level that
+  was too slow becomes the ceiling. Measured 7 Dec: phone size, CPU 6× slower, it climbs to 996 × 1771 at 60 fps.
+- **Paused frame:** on pause (and 0.3 s after an explore turn) the frame is drawn again with 16 light passes at every
+  pixel, with the tier's own lights (turning extra shadow lights on at run time left dark smears: do not). Measured 7 Dec (kitchen, Playwright, phone
+  size): real GPU, CPU 6× slower: high 30 fps, mid/low 60 fps; software GPU (worst case): min 29 fps, low 12 fps.
+  Not measured on a real phone yet: do that first on a cheap Android and an old iPhone.
+- **Engine change is safe for video renders:** every new knob defaults to the old value; old vs new frames at t = 3, 22, 50 s
+  are pixel-identical (PSNR inf).
+- **Explore in 3D:** pauses, hides the film's overlay; drag / arrow keys turn, wheel / pinch / + − zoom, Escape goes back.
+- **Step counts (OFF):** `/api/help/event` + table `v3d_help_counts` + `v3d_help_count()` (migration
+  `20261207000000_v3d_help_counts.sql`, apply by hand). Play, replay, skip (left before half), done; per part per day; no
+  cookie, ID or IP. ⚠️ Switch `HELP_COUNTS=1` stays OFF in production: `/privacy` and the Terms §3 say "no analytics", and
+  the Terms are lawyer-reviewed (`DRAFT` in `content/legal.ts`). Founder + lawyer must approve new wording first. Draft:
+  "On 3Dlor help pages the page counts how often each step of a video is played, replayed, skipped or finished. It sends
+  only the step and what happened. No cookie, no ID and no address is stored." Read the counts with the SQL at the end
+  of the migration.
+- **Checks run 7 Dec:** `npm run test:3d` (36 pass), `npm run test:help-rls` (pass, counts table included), `npm run build`,
+  attacks on `/api/help/event` and `/api/help/engine` (bad JSON, 5 KB body, unknown part, bad kind, SQL in the id, GET,
+  `../`, `core`, a model of no published video, Set-Cookie: all held, 0 counts added).
+- **End-to-end test:** `npm run test:help-e2e` (17 checks: phone + desktop search, a step plays and stops at its end,
+  Replay, Explore keys, Pictures only, no console errors; no WebGL → stills; no JavaScript → server search; counts).
+  Needs a local database (it refuses any other) and a product uploaded as `demo/kitchen`; Playwright from the `playwright`
+  package or `PLAYWRIGHT=<path to index.mjs>`. All 17 passed on 7 Dec against `next start`.
+- **All 7 samples (7 Dec):** exported with `help-export.mjs`; each passes `help-upload --check`, step times match the
+  timeline, loads in ~1 s, 60 fps at CPU 6× slower, paused frame brightness within 3% of the MP4 frame.
+- **Film file is sent gzipped** (941 → 330 KB) with `Vary: Accept-Encoding`; no ranges for it. Phone, cold cache:
+  3G 1.6 Mbps → page 1.1 s, first 3D frame 2.4 s after the tap, sound 4.4 s; slow 4G → 0.5 / 1.1 / 2.1 s; 4G → 0.2 / 0.6 / 0.9 s.
+  686 KB in all for the page + film + start of the voice.
+- **Sound starts inside the tap** (iPhones play sound only from a tap): the voice plays at once, the step's still
+  picture shows while the film loads, then the film joins at the voice's time. Lost WebGL context → still pictures.
+- **Problem log:** `/api/help/log` writes `[help-player] <film-load|context-lost|too-slow|audio> model=<id> device=<family>`
+  to the Vercel log (no database, cookie or ID; junk is dropped). Search the Vercel runtime logs for `help-player`.
+- **e2e now 21 checks** (voice starts with the tap, lost 3D → stills); it runs without the autoplay flag, like a phone.
+  `BROWSER=webkit|firefox` runs it in Safari's / Firefox's engine after `npx playwright install webkit firefox`
+  (not installed on this Mac on 7 Dec, so not run). 1 of 5 runs showed one console error after the reload in the lost-3D
+  check (not caught; looks like a request cut by the reload); 3 runs in a row after that were clean.
+- **Shared engine file (7 Dec):** `help-export.mjs` builds all films of a product in one esbuild run with code
+  splitting: each scene is `engine/<model>.js` (~25 KB, ~9 KB gzip) and the shared part is `engine/core<10 hex>.js`
+  (~920 KB, ~320 KB gzip), named by its content and served with `immutable` (1 year). 3 videos: ~990 KB → ~350 KB.
+  `help-upload` uploads the core files and fails if a film names one that is missing. A one-video product is still one file.
+- **Paused frame fix:** setting the live quality back right after the 16-pass frame cleared the canvas (a resize wipes
+  it), so paused frames could be empty. The live setting now comes back just before the next frame. e2e checks it.
+- **The 1-in-5 console error:** a reload in the middle of the voice download (a cut request, net::ERR_ABORTED). A test
+  artefact, not a player bug; the test now stops the voice before it reloads. e2e is 23 checks; 8 runs in a row clean.
+- **Privacy text for step counts:** `HELP_COUNTS_TEXT` in `content/legal.ts`, shown on `/terms` §3 and `/privacy`
+  (section `#help-pages`) only when `HELP_COUNTS=1`; the "no analytics" lines change to "no analytics service" then.
+  Switch off = the lawyer-reviewed text word for word (checked by building both ways). ⚠️ The lawyer must approve the
+  paragraph before the switch goes on in production; the static pages read the switch at build time, so redeploy after.
+- **Phone frame limits (7 Dec, found on the founder's iPad):** an iPad held at 30 fps fell to stills under the old fixed
+  rule. `sharpness()` now has no fixed rate: slow (< 25 fps) → it tries less work; if the next window is not ≥ 10% faster
+  and the rate is ≥ 22 fps, it is the phone's own limit (Low Power Mode, battery saver, 24/30/48 Hz) → old setting back,
+  that rate counts as normal. Under 11 fps: a tier down at once. 60 fps → sharpen; a held rate → sharpen only while the
+  drawing is under a quarter of the frame. Tested: unit phone model (42 tests), e2e with rAF held at 24 and 30 Hz, a
+  software-GPU phone (steps down to stills in ~18-27 s, voice goes on), CPU 6× (sharpens to every pixel at 60 fps).
+- **Turning the phone** across 640 px reloads the film in the new layout at the same second. **30 video changes** in a
+  row: one film, no lost 3D, no errors (e2e).
+- **Tunnel test (7 Dec):** `next start` on :3032 + `ngrok http 3032` gave the founder an iPad link with no sign-in; the
+  local database had all 7 samples + `acme/home-kit`. ngrok's free page asks once for "Visit Site".
+- **Layout (7 Dec):** the page spans the screen (max 1760 px); the player is as wide as the screen allows but never
+  taller than the screen less the title and controls (iPad landscape 96% of the width, was 62%). 9:16 under 640 px, else
+  16:9 (9:16 on an upright iPad was tried: the model shows smaller, so no). Text stays at max-w-3xl; step lists in columns.
+- **Look (7 Dec, founder):** the website's paper look (`.rl-paper` on `<main>`), Inter headings set like `/3dlor`, square
+  black / outline buttons (`rl-cta`), the `.mv-film` frame, a round black play button, a "made with 3Dlor" footer. No
+  site header on purpose (the brand's customers should not see our sign-up button): founder to decide.
+- **Before going live:** apply both help migrations by hand, export + upload a product, test on 2 real phones, then publish.
+
+## 3Dlor help pages (2026-11-23, branch `preview/3dlor-help-page`, not merged)
+
+Founder: one public page per brand product at `/help/<brand>/<product>` (from the QR code on the box or manual), with
+all its videos and a search that plays the exact part that answers a question. Founder's choice (option C): the page
+plays the videos LIVE in the 3D player (no MP4 stored); an MP4 is rendered only when a brand asks for one.
+- **Data:** `supabase/migrations/20261124000000_v3d_help.sql` (apply by hand, after the two `v3d_orders` files):
+  `v3d_help_products` → `v3d_help_videos` (model id + step script + optional voice file) → `v3d_help_parts`
+  (title, start/end seconds, keywords, optional still picture). Private bucket `v3d-help`. `npm run test:help-rls`
+  re-checks the grants on a throwaway local database (Docker).
+- **Page:** `app/help/[brand]/[product]/page.tsx` + `components/help/HelpPlayer.tsx`. Reads with the anon key (RLS shows
+  published rows only; changes show within about a minute). Files come through `app/api/help/[kind]/[id]/route.ts`
+  (voice with Range, still pictures, player files), so the browser talks only to radlor.com. Pages are `noindex`
+  and not in `PAGES` or the sitemap.
+- **Search:** `app/help/_lib/help.ts`, in the browser (no API call, no AI). Keyword 3, title 2, spoken text 1; small
+  same-meaning list. Without JavaScript the form sends `?q=` and the same code runs on the server.
+- **Weak phones:** data saver, 2G, ≤ 2 GB memory or no WebGL get the part's still picture + voice + captions; the 3D
+  player itself draws fewer pixels when frames are slow. "Pictures only" button too.
+- **Upload:** `node --env-file=.env.local scripts/help-upload.mjs <folder>` (format at the top of the file;
+  `--check` uploads nothing). The player files come from the player's shipped copy (`ship-player.mjs --out`). A new
+  product is a draft; `HELP_SHOW_DRAFTS=1` + `npm run dev` shows drafts locally; the founder sets `published = true`.
+- **Not in v1:** turning/zooming the model by hand, a QR code maker, an admin upload page, a log of unanswered
+  questions, embeddings search (needs a paid AI call per question: founder decision).
+
 ## Visual pass (2026-11-22, branch `preview/visual-pass`)
 
 Founder: "too much text; make it visual and interactive". Client islands in `components/visual/`:
