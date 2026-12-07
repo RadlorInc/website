@@ -146,6 +146,14 @@ this replaces it with the film engine of the samples (`video_ads/product-3d-test
 - **Film file is sent gzipped** (941 → 330 KB) with `Vary: Accept-Encoding`; no ranges for it. Phone, cold cache:
   3G 1.6 Mbps → page 1.1 s, first 3D frame 2.4 s after the tap, sound 4.4 s; slow 4G → 0.5 / 1.1 / 2.1 s; 4G → 0.2 / 0.6 / 0.9 s.
   686 KB in all for the page + film + start of the voice.
+- **Sound starts inside the tap** (iPhones play sound only from a tap): the voice plays at once, the step's still
+  picture shows while the film loads, then the film joins at the voice's time. Lost WebGL context → still pictures.
+- **Problem log:** `/api/help/log` writes `[help-player] <film-load|context-lost|too-slow|audio> model=<id> device=<family>`
+  to the Vercel log (no database, cookie or ID; junk is dropped). Search the Vercel runtime logs for `help-player`.
+- **e2e now 21 checks** (voice starts with the tap, lost 3D → stills); it runs without the autoplay flag, like a phone.
+  `BROWSER=webkit|firefox` runs it in Safari's / Firefox's engine after `npx playwright install webkit firefox`
+  (not installed on this Mac on 7 Dec, so not run). 1 of 5 runs showed one console error after the reload in the lost-3D
+  check (not caught; looks like a request cut by the reload); 3 runs in a row after that were clean.
 - **Before going live:** apply both help migrations by hand, export + upload a product, test on 2 real phones, then publish.
 
 ## 3Dlor help pages (2026-11-23, branch `preview/3dlor-help-page`, not merged)
