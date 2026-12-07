@@ -180,8 +180,13 @@ const privacy = await fetch(`${BASE}/privacy`).then(r => r.text()).catch(() => '
 // ⚠️ An unreachable /privacy is "could not look" (exit 2), not a defect — it used to report ❌ and exit 1 when the
 // server was simply down (found 2026-09-26 running this against a stopped local build).
 if (!privacy) cannotSee('/privacy could not be read, so its "runs no analytics" claim was NOT checked')
-else ok(/runs no analytics/i.test(privacy),
-  '/privacy still claims "runs no analytics" — this gate is the thing keeping that true')
+else {
+  ok(/runs no analytics/i.test(privacy),
+    '/privacy still claims "runs no analytics" — this gate is the thing keeping that true')
+  // with the 3Dlor help-page step counts on (HELP_COUNTS=1) the page says "no analytics service" and must name the counts
+  ok(!/no analytics service/i.test(privacy) || /counts how often each step/i.test(privacy),
+    '/privacy names the help-page step counts whenever it says "no analytics service"')
+}
 
 if (fail) {
   console.log(`\n❌ ${BASE} DOES NOT MATCH ITS OWN CLAIMS (see the ❌ lines: /privacy + /terms, or N21's product claims).\n   Either remove what was added, or change both pages in the same commit. Do not ship the\n   claim and the contradiction together.`)
