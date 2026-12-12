@@ -35,6 +35,8 @@ export function check(dir, h) {
   if (!SLUG.test(h.brand_slug ?? '') || h.brand_slug.length > 60) errs.push('brand_slug: lower-case letters, digits and dashes')
   if (!SLUG.test(h.product_slug ?? '') || h.product_slug.length > 80) errs.push('product_slug: lower-case letters, digits and dashes')
   if (!text(h.brand_name, 120)) errs.push('brand_name: 1-120 characters')
+  // help-export.mjs --placeholder-preview marks a stand-in voice (macOS say): a local look only, never on the site
+  if (h.placeholder_voice) errs.push('placeholder_voice: this folder uses a PLACEHOLDER voice. Make the real voice first, then export again')
   if (!text(h.product_name, 200)) errs.push('product_name: 1-200 characters')
   if (h.order_id !== undefined && !UUID.test(h.order_id)) errs.push('order_id: a v3d_orders id')
   if (!Array.isArray(h.videos) || !h.videos.length) errs.push('videos: at least one')

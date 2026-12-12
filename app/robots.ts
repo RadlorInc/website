@@ -17,7 +17,9 @@ import { SITE_URL } from '@/site'
 export default function robots(): MetadataRoute.Robots {
   return {
     // `/api/` is endpoints, not pages: Google reported /api/3dlor/auth/start as "Blocked due to other 4xx" (2026-12-10).
-    rules: [{ userAgent: '*', allow: '/', disallow: '/api/' }],
+    // `/api/help/still/` is the exception: the still pictures are the thumbnails in the help pages' VideoObject, and
+    // Google indexes a video only when it can fetch its thumbnail. The longer (more specific) rule wins.
+    rules: [{ userAgent: '*', allow: ['/', '/api/help/still/'], disallow: '/api/' }],
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
   }

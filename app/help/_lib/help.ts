@@ -20,7 +20,11 @@ export type Video = {
   id: string; position: number; title: string; model_id: string; duration_s: number; audio_path: string | null
   script: { steps: Step[] }; parts: Part[]
 }
-export type Product = { id: string; brand_slug: string; product_slug: string; brand_name: string; product_name: string; videos: Video[] }
+export type Product = {
+  id: string; brand_slug: string; product_slug: string; brand_name: string; product_name: string; videos: Video[]
+  /** Set by getProduct; seo.ts indexes a page only when published is true. */
+  published?: boolean; created_at?: string
+}
 
 /** Each step with its start time (s) and model time at its start, every field carried over from the step before. */
 export type TimedStep = Required<Omit<Step, 'mt' | 'caption'>> & { caption: Step['caption'] | null; t0: number; mt0: number }

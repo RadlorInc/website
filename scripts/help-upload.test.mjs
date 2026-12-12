@@ -35,6 +35,7 @@ test('bad folders are refused before anything is uploaded', () => {
     h => { h.videos = [] },
     h => { h.order_id = 'nope' },
     h => { h.videos[0].parts[0].keywords = Array(41).fill('k') },
+    h => { h.placeholder_voice = true },               // a stand-in voice never goes up
   ]
   for (const [i, f] of cases.entries()) { const h = good(); f(h); assert.ok(check(dir, h).errs.length, `case ${i} should fail`) }
 })
