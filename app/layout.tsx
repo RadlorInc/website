@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   openGraph: { type: 'website', siteName: COMPANY, url: SITE_URL, locale: 'en_US' },
   twitter: { card: 'summary_large_image' },
   robots: { index: true, follow: true },
+  // Pinterest website claim for the 3Dlor account (pinterest.com/3dlor), 2026-12-12. Pinterest re-checks this tag:
+  // removing it un-claims radlor.com and the pins lose their attribution. The value is public, not a secret.
+  verification: { other: { 'p:domain_verify': '4ec3a2d7d7c1a6eaf0f410328f04de75' } },
 }
 
 /**
