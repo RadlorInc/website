@@ -3,10 +3,9 @@
 #
 #   scripts/check-social.sh
 #
-# ⚠️ WHY THIS EXISTS. `SOCIAL` feeds `Organization.sameAs`, and we deliberately put our own
-# `*.radlor.com` GoDaddy forwards in it rather than the raw profile URLs — so the links are ours
-# and a handle change is a DNS edit, not a deploy. The price is that the strongest GEO signal on
-# the site now depends on four rows in a GoDaddy panel that nothing in the repo can see.
+# ⚠️ WHY THIS EXISTS. `SOCIAL` feeds `Organization.sameAs`, the strongest GEO signal on the site.
+# Since 2026-12-12 it holds the platforms' own profile URLs. Until then it held our `*.radlor.com`
+# GoDaddy forwards, which this script was first written to watch.
 #
 # The failure mode is silent and expensive: a forward pointed at `https://www.facebook.com`
 # instead of the profile still 301s, still looks configured, and tells every answer engine that

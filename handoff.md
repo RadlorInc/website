@@ -10,6 +10,12 @@
 > this sentence** — `du -h handoff.md` is one word longer and cannot go stale. When it creeps back
 > up, split again by the same test: *does this section still change what anyone does next?*
 
+> **SEO, 2026-12-12 (branch `fix/seo-canonical-host`, not merged when written).** As measured that day in Search Console:
+> radlor.com/ is indexed and ranks 1–2 for "radlor"; no manual action, no security issue. The 10/13 in the bell are
+> unread/total messages, mostly old. Code fix: `SITE_URL` no longer reads `VERCEL_PROJECT_PRODUCTION_URL` (radlor-site.vercel.app
+> had named itself canonical), any host other than `SITE_HOST` gets `X-Robots-Tag: noindex`, and robots.txt disallows `/api/`.
+> Re-check: `curl -sI https://radlor-site.vercel.app/ | grep -i x-robots` must show `noindex`.
+
 > 🧭 **2026-11-23 — START HERE: where the 14–23 Nov sessions left off** (one long founder session and its side sessions).
 > Written in the past tense on purpose: re-check anything here before you act on it.
 > - **Merged on `main` by 23 Nov:** company home page with 3 products (#21, #24); the app named Radlic again (#22, #26;

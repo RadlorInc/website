@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SITE_HOST } from "./site";
 
 /**
  * Security headers on every page. The site loads nothing from another origin (check:site-claims holds that on the
@@ -40,6 +41,13 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
         ],
+      },
+      // A copy of the site on any other host (radlor-site.vercel.app, preview deploys, *.vercel.app) must not compete
+      // with radlor.com in search. www.radlor.com 308s to radlor.com before this applies.
+      {
+        source: "/:path*",
+        missing: [{ type: "host", value: SITE_HOST }],
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
     ];
   },
