@@ -35,6 +35,10 @@ export default async function HelpLibrary() {
   const videos = brands.reduce((n, b) => n + b.cards.reduce((m, c) => m + c.videos, 0), 0)
   return (
     <section className="mx-auto max-w-[76rem] px-6 pt-14 pb-16 sm:pt-24">
+      <Link href={V3D_PATH} aria-label={`${V3D_NAME}: what it is`} className="mb-4 inline-block">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/3dlor/3dlor-horizontal.svg" alt={V3D_NAME} width={505} height={148} className="-ml-[0.55rem] h-12 w-auto" />
+      </Link>
       <h1 className="font-display max-w-[15ch] text-[2.9rem] leading-[0.98] sm:text-8xl">Help library</h1>
       <p className="mt-6 max-w-[36rem] text-xl leading-relaxed text-muted">
         {products

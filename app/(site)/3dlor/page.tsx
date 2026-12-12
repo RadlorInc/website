@@ -52,6 +52,9 @@ export default function ThreeDVideos() {
   return (
     <>
       <section className="mx-auto max-w-[76rem] px-6 pt-8 pb-16 sm:pt-12">
+        {/* The 3Dlor logo (brand kit 12 Dec 2026, ~/Radlor/brand/3dlor). The file carries its own clear space. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/3dlor/3dlor-horizontal.svg" alt={V3D_NAME} width={505} height={148} className="-ml-[0.55rem] mb-2 h-12 w-auto" />
         <p className={eyebrow}>For product brands</p>
         <h1 className="mt-3 text-[2.5rem] font-semibold leading-[1.02] tracking-[-0.045em] sm:text-6xl">Show customers how your product works.</h1>
         <div className="mt-4 flex flex-col items-start gap-x-10 gap-y-5 lg:flex-row lg:items-center lg:justify-between">
