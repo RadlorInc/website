@@ -8,8 +8,13 @@ import { helpSitemap } from '@/app/help/_lib/seo.ts'
 /**
  * Built from `PAGES` and `posts`, so a new page cannot be added without appearing here. The 3Dlor help pages come from
  * the database: only the ones `indexable` in app/help/_lib/seo.ts allows. A failed read leaves them out, never the site.
+ *
+ * ⚠️ Rendered on every request, on purpose. With `revalidate = 3600` Vercel kept serving the copy made at build time
+ * and never made a new one (12 Dec 2026: the sitemap was 5 hours old and had no help pages, though two had been
+ * published). A newly published help page must be in the sitemap at once. The cost is one small database read per
+ * sitemap request: `force-dynamic` also turns off the 60 s fetch cache of `anon` for this route.
  */
-export const revalidate = 3600
+export const dynamic = 'force-dynamic'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const help = await listPublished().catch(() => [])
