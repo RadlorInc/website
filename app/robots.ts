@@ -16,7 +16,8 @@ import { SITE_URL } from '@/site'
  */
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: [{ userAgent: '*', allow: '/' }],
+    // `/api/` is endpoints, not pages: Google reported /api/3dlor/auth/start as "Blocked due to other 4xx" (2026-12-10).
+    rules: [{ userAgent: '*', allow: '/', disallow: '/api/' }],
     sitemap: `${SITE_URL}/sitemap.xml`,
     host: SITE_URL,
   }

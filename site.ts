@@ -6,12 +6,18 @@
  * a crawler, a JSON-LD block and a footer all state goes here.
  */
 
-/** The canonical public origin. `robots.ts`, `sitemap.ts` and `metadataBase` all read it. */
-export const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL ??
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : 'https://radlor.com')
+/** The canonical host. `next.config.ts` sends `X-Robots-Tag: noindex` from every other host. */
+export const SITE_HOST = 'radlor.com'
+
+/**
+ * The canonical public origin. `robots.ts`, `sitemap.ts` and `metadataBase` all read it.
+ *
+ * ⚠️ DO NOT DERIVE THIS FROM `VERCEL_PROJECT_PRODUCTION_URL`. Until 2026-12-12 it did, so the second Vercel project
+ * (`radlor-site`) served a full copy of the site at radlor-site.vercel.app with every canonical, the sitemap and
+ * robots.txt pointing at radlor-site.vercel.app: a duplicate site that told Google it was the original. Every deploy
+ * of this repo, on any host, names radlor.com as the original.
+ */
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? `https://${SITE_HOST}`
 
 /**
  * The brand palette, read off the logo itself — `radlor_logo/Mark Full Color Light.png` and
