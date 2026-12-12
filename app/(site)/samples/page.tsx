@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { COMPANY, SAMPLES_PATH, SITE_URL, V3D_CTA, V3D_NAME, V3D_SIGNUP_PATH } from '@/site'
+import { COMPANY, HELP_PATH, SAMPLES_PATH, SITE_URL, V3D_CTA, V3D_NAME, V3D_SIGNUP_PATH } from '@/site'
 import { SampleWall } from '@/components/visual/SampleWall'
 
 const TITLE = 'Samples'
@@ -19,6 +19,7 @@ export default function Samples() {
       <p className="mt-6 max-w-[34rem] text-xl leading-relaxed text-muted">Seven kinds of product. Each video starts from a written page. Tap one.</p>
       <SampleWall />
       <p className="mt-8 text-sm text-muted">Our own samples. Generic products, and manual pages written by us; not a maker’s official instructions.</p>
+      <p className="mt-4 text-lg">Help videos for real products are in the <Link href={HELP_PATH} className="rl-link text-accent">help library</Link>.</p>
       <div className="mt-16 flex flex-wrap items-center gap-6">
         <p className="text-2xl font-semibold">Yours is not here? Send us its manual.</p>
         <Link href={V3D_SIGNUP_PATH} className="rl-cta inline-flex min-h-12 items-center px-6 font-semibold">{V3D_CTA}</Link>

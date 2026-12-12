@@ -16,7 +16,7 @@ import Link from 'next/link'
 import { ManualScroll } from '@/components/visual/ManualScroll'
 import { ManualToVideo } from '@/components/visual/ManualToVideo'
 import { V3dStory } from '@/components/visual/V3dStory'
-import { COMPANY, SAMPLES_PATH, SITE_URL, SUPPORT_EMAIL, V3D_NAME, V3D_PATH, V3D_SIGNIN_PATH, V3D_SIGNUP_PATH, WHY_PATH } from '@/site'
+import { COMPANY, HELP_PATH, SAMPLES_PATH, SITE_URL, SUPPORT_EMAIL, V3D_NAME, V3D_PATH, V3D_SIGNIN_PATH, V3D_SIGNUP_PATH, WHY_PATH } from '@/site'
 
 const TITLE = `${V3D_NAME}: how-to and support videos for your product`
 
@@ -61,6 +61,7 @@ export default function ThreeDVideos() {
           <div className="flex shrink-0 flex-wrap gap-3">
             <Link href={V3D_SIGNUP_PATH} className={primary}>Sign up</Link>
             <Link href={SAMPLES_PATH} className={quiet}>See the samples</Link>
+            <Link href={HELP_PATH} className={quiet}>Open the help library</Link>
             <p className="w-full text-sm text-muted">Already a customer? <Link href={V3D_SIGNIN_PATH} className="rl-link text-accent">Sign in</Link></p>
           </div>
         </div>
