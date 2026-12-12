@@ -350,12 +350,11 @@ export const LOCATION = {
  * schema-only claim is the weaker half, exactly as the app links back here visibly rather than
  * only in JSON-LD.
  *
- * ⚠️ THESE ARE OUR OWN `*.radlor.com` VANITY FORWARDS, WHICH IS A DELIBERATE CHOICE WITH ONE
- * HARD CONDITION: each one must 301 to the PROFILE, never to the platform's homepage. Founder's
- * call — one set of links, ours, that we can repoint without a code deploy when a handle changes.
- * The cost is that the whole thing is only as good as four GoDaddy rows, so it is gated rather
- * than trusted: `scripts/check-social.sh` follows every URL here and FAILS if it lands on a bare
- * homepage.
+ * ⚠️ THESE ARE THE PLATFORMS' OWN PROFILE URLS, NOT OUR `*.radlor.com` FORWARDS (founder, 2026-12-12).
+ * Until then they were GoDaddy forwards, so a handle change was a DNS edit. Two costs ended that: Google
+ * reported `linkedin.radlor.com` as a 5xx (2026-12-02), and a forward makes Google follow a redirect before it
+ * can match the profile to Radlor. The forwards still work for people; only this list changed. When a handle
+ * changes, edit it here. `scripts/check-social.sh` follows every URL and FAILS if one lands on a bare homepage.
  *
  * ⚠️ WHY THAT GATE IS NOT PAPERWORK. `sameAs` is the strongest GEO signal we have, and a crawler
  * that follows `facebook.radlor.com` to `facebook.com/` corroborates FACEBOOK as the entity named
@@ -364,18 +363,12 @@ export const LOCATION = {
  * array beats a wrong one and the script is what tells the two apart.
  */
 export const SOCIAL: { name: string; url: string }[] = [
-  { name: 'LinkedIn', url: 'https://linkedin.radlor.com' },
-  { name: 'Instagram', url: 'https://instagram.radlor.com' },
-  // ⚠️ THE ONE RAW URL, AND ONLY BECAUSE GODADDY WOULD NOT ISSUE A CERT FOR THE FORWARD.
-  // `facebook.radlor.com` 301s to exactly this page over HTTP, but its 443 never opened — it sat
-  // on GoDaddy's non-SSL forwarding pool (600s TTL, port 443 closed) for hours, so the https URL
-  // a crawler would actually fetch was dead. A dead `sameAs` entry is worth less than none.
-  // Swap it back to 'https://facebook.radlor.com' once `scripts/check-social.sh` passes on it.
+  { name: 'LinkedIn', url: 'https://www.linkedin.com/company/radlor-inc' },
+  { name: 'Instagram', url: 'https://www.instagram.com/radlor_inc/' },
   { name: 'Facebook', url: 'https://www.facebook.com/people/Radlor-Inc/61593729350767/' },
-  { name: 'X', url: 'https://x.radlor.com' },
-  { name: 'Threads', url: 'https://threads.radlor.com' },
-  // Raw for now — there is no `github.radlor.com` forward yet. Worth having in `sameAs` out of
-  // proportion to its traffic: the org page independently states name=Radlor, blog=radlor.com and
+  { name: 'X', url: 'https://x.com/Radlor_Inc' },
+  { name: 'Threads', url: 'https://www.threads.com/@radlor_inc' },
+  // Worth having in `sameAs` out of proportion to its traffic: the org page independently states name=Radlor, blog=radlor.com and
   // email=admin@radlor.com, so it corroborates the entity rather than just listing another handle.
   { name: 'GitHub', url: 'https://github.com/RadlorInc' },
 ]
