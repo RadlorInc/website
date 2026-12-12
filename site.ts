@@ -140,6 +140,8 @@ export const WHY_PATH = '/why-visual-learning'
 /** Every source behind WHY_PATH, on its own page, like /privacy (founder, 2026-11-26). */
 export const SOURCES_PATH = `${WHY_PATH}/sources` as const
 export const SAMPLES_PATH = '/samples'
+/** The help library: every published 3Dlor help page with real product names, grouped by brand (founder, 2026-12-12). */
+export const HELP_PATH = '/help'
 
 /**
  * The app's entity id, declared HERE and referenced by the app itself at the same string.
@@ -267,6 +269,8 @@ export const PAGES = [
   { href: V3D_PATH, label: V3D_NAME, where: 'both' },
   // The seven sample videos, one page for each field (founder, 2026-11-24).
   { href: SAMPLES_PATH, label: 'Samples', where: 'both' },
+  // The live help library (founder, 2026-12-12: a visitor must see from the site that the library exists).
+  { href: HELP_PATH, label: 'Help library', where: 'both' },
   // The research behind all three products, with its source list (founder, 2026-11-22).
   { href: WHY_PATH, label: 'Why visuals work', where: 'both' },
   // ⚠️ HIDDEN 2026-09-10, founder's call. The page still exists at `app/(site)/_pricing/` — the

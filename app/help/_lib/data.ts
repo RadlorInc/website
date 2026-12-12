@@ -1,4 +1,5 @@
 import type { Product, Video } from './help.ts'
+import { indexable } from './seo.ts'
 
 /**
  * Server-only reads for the help pages, with plain `fetch` (no supabase-js, like /api/3dlor).
@@ -90,4 +91,38 @@ export async function listPublished(): Promise<IndexRow[]> {
   const sel = 'brand_slug,product_slug,published,created_at,v3d_help_videos(audio_path,v3d_help_parts(still_path))'
   const rows = await anon<R[]>(`v3d_help_products?select=${sel}&published=eq.true&order=brand_slug.asc,product_slug.asc&limit=1000`)
   return rows.map(({ v3d_help_videos, ...r }) => ({ ...r, videos: v3d_help_videos.map(v => ({ audio_path: v.audio_path, parts: v.v3d_help_parts })) }))
+}
+
+/** One brand on the help library page (/help): its name, its hub, and its products that pass the index rule. */
+export type LibraryBrand = { slug: string; name: string; cards: Card[] }
+type LibraryRow = { brand_slug: string; brand_name: string; product_slug: string; product_name: string; published: boolean
+  v3d_help_videos: { position: number; title: string; duration_s: number; audio_path: string | null
+    v3d_help_parts: { id: string; position: number; still_path: string | null }[] }[] }
+
+/**
+ * Every product for the help library page, grouped by brand, A to Z. Only the products that `indexable` allows are here,
+ * so no demo or test product, and no product with a video that has no voice or no still. Empty when the database is not set up.
+ */
+export async function listLibrary(): Promise<LibraryBrand[]> {
+  if (!configured()) return []
+  const sel = 'brand_slug,brand_name,product_slug,product_name,published,' +
+    'v3d_help_videos(position,title,duration_s,audio_path,v3d_help_parts(id,position,still_path))'
+  const rows = await anon<LibraryRow[]>(`v3d_help_products?select=${sel}&published=eq.true&order=brand_name.asc,product_name.asc&limit=1000`)
+  const brands = new Map<string, LibraryBrand>()
+  for (const r of rows) {
+    const vids = [...r.v3d_help_videos].sort((a, b) => a.position - b.position)
+    const ok = indexable({ brand_slug: r.brand_slug, product_slug: r.product_slug, published: r.published,
+      videos: vids.map(v => ({ audio_path: v.audio_path, parts: v.v3d_help_parts })) })
+    if (!ok) continue
+    const parts = vids.flatMap(v => [...v.v3d_help_parts].sort((a, b) => a.position - b.position))
+    const card: Card = {
+      slug: r.product_slug, name: r.product_name, videos: vids.length,
+      seconds: vids.reduce((n, v) => n + Number(v.duration_s), 0), first: vids[0]?.title ?? '',
+      stillPart: parts.find(p => p.still_path)?.id ?? null,
+    }
+    const b = brands.get(r.brand_slug) ?? { slug: r.brand_slug, name: r.brand_name, cards: [] }
+    b.cards.push(card)
+    brands.set(r.brand_slug, b)
+  }
+  return [...brands.values()]
 }
