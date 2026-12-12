@@ -109,6 +109,19 @@
 >   lost "Placement check", "Camera chapters" and "Ages 3–18".
 
 
+## 3Dlor help pages in Google (2026-12-12, branch `feat/help-pages-indexed`, not merged when written)
+
+- **Index rule:** `indexable()` in `app/help/_lib/seo.ts` (its header comment is the source). A product page is indexed
+  only when `published = true`, neither slug is or starts with a test word (`demo`, `test`, `sample`, `example`,
+  `draft`, `preview`, `placeholder`), every video has a voice file and every video has a still. Every other page keeps
+  `noindex, nofollow` and stays out of the sitemap. On 12 Dec only brand `demo` was live, so the merge indexed nothing.
+- **Pieces:** metadata "<Product>: how to <task>", the visible note "Our own sample. Not the maker’s official
+  instructions.", JSON-LD (`VideoObject` per video with Clips by `?part=`, `BreadcrumbList`; no `contentUrl` or
+  `embedUrl`, because no video file or separate player URL exists), sitemap rows from `listPublished()`, and
+  `Allow: /api/help/still/` in robots.txt (the thumbnails). The brand hub `/help/<brand>` stays `noindex`.
+- `scripts/help-upload.mjs` refuses a folder whose `help.json` has `placeholder_voice` (export `--placeholder-preview`).
+- No Google Indexing API (Google allows it only for job postings and livestreams). Tests: `npm run test:3d` (`seo.test.ts`).
+
 ## 3Dlor help pages: live 3D player (2026-12-07; LIVE on radlor.com since 2026-12-07, PRs #33 and #44 merged)
 
 - **Live state (7 Dec, evening):** migrations applied by hand on production and checked; the 7 samples are published as
