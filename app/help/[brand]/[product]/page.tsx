@@ -5,7 +5,7 @@ import { getProduct } from '@/app/help/_lib/data.ts'
 import { index, MAX_QUERY, search } from '@/app/help/_lib/help.ts'
 import { helpDescription, helpJsonLd, helpPath, helpRobots, helpTitle, HELP_NOTE, jsonLdText } from '@/app/help/_lib/seo.ts'
 import { HelpPlayer } from '@/components/help/HelpPlayer'
-import { SITE_URL } from '@/site'
+import { HELP_PATH, SITE_URL, V3D_NAME } from '@/site'
 
 /**
  * A brand's help page, reached from the QR code on the box or in the manual: every support video of one product,
@@ -40,6 +40,10 @@ export default async function HelpPage({ params, searchParams }: Props) {
     // .rl-paper: the website's paper look (globals.css), the same as every company page
     <main id="main" className="rl-paper mx-auto w-full max-w-[1760px] px-3 py-5 sm:px-6 sm:py-8">
       <div className="mx-auto max-w-3xl">
+        <Link href={HELP_PATH} aria-label={`${V3D_NAME} help library`} className="mb-2 inline-block">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/3dlor/3dlor-horizontal.svg" alt={V3D_NAME} width={505} height={148} className="-ml-[0.45rem] h-10 w-auto" />
+        </Link>
         <p className="font-medium text-muted"><Link href={`/help/${p.brand_slug}`} className="rl-link hover:text-foreground">← All {p.brand_name} products</Link></p>
         <h1 className="mt-1 text-[2rem] font-semibold leading-[1.05] tracking-[-0.045em] sm:text-5xl">{p.product_name} help videos</h1>
         <p className="mt-2 text-sm text-muted">{HELP_NOTE}</p>
