@@ -17,7 +17,6 @@
  * ⚠️ No Google Indexing API: Google allows it only for job postings and livestreams. The sitemap is the way in.
  */
 import type { Product, Video } from './help.ts'
-import { youtubeUrl } from './youtube.ts'
 
 /** Shown on every help page and said in every description and VideoObject (founder rule for 3Dlor samples). */
 export const HELP_NOTE = 'Our own sample. Not the maker’s official instructions.'
@@ -96,8 +95,8 @@ export function isoDuration(s: number): string {
 // One VideoObject per video, on its own page only (never twice).
 //
 // ⚠️ NO contentUrl, on purpose: the film plays live in 3D (founder, 13 Dec: no MP4 stored or served; #53 closed). A
-// canvas is no video element, so Google gives these pages no video result; YouTube carries the video results. When a
-// video has a public YouTube twin (youtube.ts) the VideoObject names it in sameAs and embedUrl (YouTube's own player).
+// canvas is no video element, so Google gives these pages no video result; YouTube carries the video results. No link to
+// YouTube here (founder, 13 Dec): the pages go live at once, the YouTube videos one at a time.
 
 /** URL word of each video: its task in a-z0-9 and dashes; a repeat in the same product gets -2, -3. Stable while the title stays. */
 export function videoSlugs(videos: { title: string }[]): string[] {
@@ -194,8 +193,6 @@ export function videoJsonLd(p: Product & { created_at?: string }, v: Video, slug
     ? parts.filter(pt => { const s = Math.floor(pt.start_s); if (starts.has(s)) return false; starts.add(s); return true })
       .map(pt => ({ '@type': 'Clip', name: pt.title, startOffset: Math.floor(pt.start_s), endOffset: Math.ceil(pt.end_s), url: `${page}?part=${pt.id}` }))
     : []
-  const yt = youtubeUrl(v.model_id)
-  const ytId = yt?.split('v=')[1]
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -207,8 +204,6 @@ export function videoJsonLd(p: Product & { created_at?: string }, v: Video, slug
         thumbnailUrl: parts.filter(pt => pt.still_path).map(pt => `${site}/api/help/still/${pt.id}`).slice(0, 3),
         ...(p.created_at ? { uploadDate: new Date(p.created_at).toISOString() } : {}),
         duration: isoDuration(v.duration_s),
-        // the same film on YouTube (youtube.ts): the page and the channel point to each other
-        ...(yt ? { sameAs: yt, embedUrl: `https://www.youtube.com/embed/${ytId}` } : {}),
         url: page,
         inLanguage: 'en',
         isAccessibleForFree: true,

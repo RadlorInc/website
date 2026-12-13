@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clock, index, partText, search, stepAt, timeline, type Hit, type Part, type Product, type TimedStep, type Video } from '@/app/help/_lib/help.ts'
 import { firstTier, makeFilm, sharpness, type Film, type Tier } from './film.ts'
-import { youtubeUrl } from '@/app/help/_lib/youtube.ts'
 
 /**
  * The live player of a help page. A video is a 3D film drawn in the browser (no video file); the voice file (when
@@ -384,10 +383,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
             <h2 className="text-xl font-semibold tracking-[-0.02em]">
               {single ? 'Steps' : pages[v.id] ? <a href={pages[v.id]} className="hover:text-accent">{v.title}</a> : v.title}
             </h2>
-            <p className="text-sm text-muted">
-              {clock(v.duration_s)}
-              {!single && youtubeUrl(v.model_id) && <> · <a href={youtubeUrl(v.model_id)!} target="_blank" rel="noopener" className="rl-link text-accent">Watch on YouTube ↗</a></>}
-            </p>
+            <p className="text-sm text-muted">{clock(v.duration_s)}</p>
             <ol className="mt-3 divide-y divide-line border border-line bg-surface">
               {v.parts.map((p, i) => (
                 <li key={p.id} className={`p-3 ${part?.id === p.id ? 'bg-[#efe9dc] shadow-[inset_3px_0_0_var(--foreground)]' : ''}`}>

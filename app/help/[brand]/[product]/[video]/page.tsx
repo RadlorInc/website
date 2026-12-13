@@ -4,14 +4,13 @@ import { notFound } from 'next/navigation'
 import { getProduct } from '@/app/help/_lib/data.ts'
 import { clock } from '@/app/help/_lib/help.ts'
 import { fullName, helpPath, helpRobots, HELP_NOTE, jsonLdText, howTo, videoDescription, videoJsonLd, videoPath, videoSlugs, videoTitle } from '@/app/help/_lib/seo.ts'
-import { YOUTUBE_CHANNEL, youtubeUrl } from '@/app/help/_lib/youtube.ts'
 import { HelpPlayer } from '@/components/help/HelpPlayer'
 import { HELP_PATH, SITE_URL, V3D_NAME } from '@/site'
 
 /**
  * The page of ONE help video (founder, 13 Dec 2026: "har video ka alag page"), so a Google "how to ..." search lands on
  * the page that answers exactly that question: the how-to as H1, the live 3D player on this video (from its first step),
- * every step's words in the HTML (readable without JavaScript), the YouTube twin, and the other videos of the product.
+ * every step's words in the HTML (readable without JavaScript), and the other videos of the product.
  * The product page /help/<brand>/<product> is the overview and links here. No video file: see "one page per video" in seo.ts.
  */
 type Props = { params: Promise<{ brand: string; product: string; video: string }>; searchParams: Promise<{ part?: string | string[] }> }
@@ -49,7 +48,6 @@ export default async function VideoPage({ params, searchParams }: Props) {
   if (!w) notFound()
   const { p, v, slugs } = w
   const part = one(sp.part)
-  const yt = youtubeUrl(v.model_id)
   const ld = videoJsonLd(p, v, video, SITE_URL)
   const others = p.videos.map((o, i) => ({ o, slug: slugs[i] })).filter(x => x.o.id !== v.id)
   return (
@@ -63,7 +61,6 @@ export default async function VideoPage({ params, searchParams }: Props) {
         <h1 className="mt-1 text-[1.75rem] font-semibold leading-[1.1] tracking-[-0.04em] sm:text-4xl">{videoTitle(p, v)}</h1>
         <p className="mt-2 text-sm text-muted">
           {clock(v.duration_s)} · {v.parts.length} {v.parts.length === 1 ? 'step' : 'steps'}
-          {yt && <> · <a href={yt} target="_blank" rel="noopener" className="rl-link text-accent">Watch on YouTube ↗</a></>}
         </p>
         <p className="mt-1 text-sm text-muted">{HELP_NOTE}</p>
       </div>
@@ -83,7 +80,7 @@ export default async function VideoPage({ params, searchParams }: Props) {
         </nav>
       )}
       <footer className="mx-auto mt-16 max-w-3xl border-t border-line pt-6 text-sm text-muted">
-        Help videos made with <a href="/3dlor" className="rl-link text-accent">3Dlor</a> by Radlor. <a href={YOUTUBE_CHANNEL} target="_blank" rel="noopener" className="rl-link text-accent">3Dlor on YouTube ↗</a>
+        Help videos made with <a href="/3dlor" className="rl-link text-accent">3Dlor</a> by Radlor.
       </footer>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(ld) }} />}
     </main>

@@ -113,7 +113,7 @@ test('video page JSON-LD: one valid VideoObject and a 4-step BreadcrumbList, and
   assert.match(String(v.duration), /^PT(\d+M)?(\d+S)?$/)
   assert.ok(String(v.description).includes(HELP_NOTE))
   assert.equal(v.url, page)
-  // no video file exists, so none is claimed; no YouTube twin for this one; no maker logo or brand node
+  // no video file exists, so none is claimed; no YouTube link (founder, 13 Dec); no maker logo or brand node
   for (const k of ['contentUrl', 'embedUrl', 'sameAs', 'logo', 'brand', 'image']) assert.equal(k in v, false, k)
   // the 62 s video has key moments by the page's own deep link
   const clips = v.hasPart as Record<string, unknown>[]
@@ -148,16 +148,4 @@ test('the sitemap lists only indexable pages, on the canonical host, each produc
   assert.deepEqual(rows.map(r => r.url), ['https://radlor.com/help/whisker/litter-robot-4',
     'https://radlor.com/help/whisker/litter-robot-4/clean-the-curtain-sensors', 'https://radlor.com/help/whisker/litter-robot-4/change-the-drawer-liner'])
   assert.equal(rows[0].lastModified, '2026-12-12T10:00:00+00:00')
-})
-
-test('a video with a public YouTube twin names it in sameAs and embedUrl; the others do not', async () => {
-  const { youtubeUrl } = await import('./youtube.ts')
-  assert.equal(youtubeUrl('ipseal'), 'https://www.youtube.com/watch?v=WosXOaRIgsQ')
-  assert.equal(youtubeUrl('nope'), null)
-  assert.equal(youtubeUrl('constructor'), null)   // not an own key
-  const p = published(); p.videos[0].model_id = 'ipseal'
-  const v = (videoJsonLd(p, p.videos[0], 'a', SITE) as { '@graph': Record<string, unknown>[] })['@graph'][0]
-  assert.equal(v.sameAs, 'https://www.youtube.com/watch?v=WosXOaRIgsQ')
-  assert.equal(v.embedUrl, 'https://www.youtube.com/embed/WosXOaRIgsQ')
-  assert.equal(v.contentUrl, undefined)
 })

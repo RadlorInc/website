@@ -5,7 +5,6 @@ import { getProduct } from '@/app/help/_lib/data.ts'
 import { index, MAX_QUERY, search } from '@/app/help/_lib/help.ts'
 import { helpDescription, helpJsonLd, helpPath, helpRobots, helpTitle, HELP_NOTE, jsonLdText, videoPath, videoSlugs } from '@/app/help/_lib/seo.ts'
 import { HelpPlayer } from '@/components/help/HelpPlayer'
-import { YOUTUBE_CHANNEL } from '@/app/help/_lib/youtube.ts'
 import { HELP_PATH, SITE_URL, V3D_NAME } from '@/site'
 
 /**
@@ -53,7 +52,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
       </div>
       <HelpPlayer product={p} initialQuery={q} initialHits={hits} initialPart={one(sp.part)} counts={process.env.HELP_COUNTS === '1'} pages={pages} />
       <footer className="mx-auto mt-16 max-w-3xl border-t border-line pt-6 text-sm text-muted">
-        Help videos made with <a href="/3dlor" className="rl-link text-accent">3Dlor</a> by Radlor. <a href={YOUTUBE_CHANNEL} target="_blank" rel="noopener" className="rl-link text-accent">3Dlor on YouTube ↗</a>
+        Help videos made with <a href="/3dlor" className="rl-link text-accent">3Dlor</a> by Radlor.
       </footer>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdText(ld) }} />}
     </main>
