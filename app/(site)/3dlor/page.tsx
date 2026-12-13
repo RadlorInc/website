@@ -16,7 +16,7 @@ import Link from 'next/link'
 import { ManualScroll } from '@/components/visual/ManualScroll'
 import { ManualToVideo } from '@/components/visual/ManualToVideo'
 import { V3dStory } from '@/components/visual/V3dStory'
-import { COMPANY, HELP_PATH, SAMPLES_PATH, SITE_URL, SUPPORT_EMAIL, V3D_NAME, V3D_PATH, V3D_SIGNIN_PATH, V3D_SIGNUP_PATH, WHY_PATH } from '@/site'
+import { COMPANY, HELP_PATH, SAMPLES_PATH, SITE_URL, SUPPORT_EMAIL, V3D_NAME, V3D_PATH, V3D_SIGNIN_PATH, V3D_SIGNUP_PATH, V3D_SOCIAL, WHY_PATH } from '@/site'
 
 const TITLE = `${V3D_NAME}: how-to and support videos for your product`
 
@@ -30,7 +30,6 @@ export const metadata: Metadata = {
 
 function ServiceJsonLd() {
   const json = {
-    '@context': 'https://schema.org',
     '@type': 'Service',
     '@id': `${SITE_URL}${V3D_PATH}#service`,
     name: V3D_NAME,
@@ -39,8 +38,20 @@ function ServiceJsonLd() {
     description: metadata.description,
     provider: { '@id': `${SITE_URL}/#organization` },
     audience: { '@type': 'BusinessAudience', name: 'Product brands' },
+    brand: { '@id': `${SITE_URL}${V3D_PATH}#brand` },
   }
-  return <script type="application/ld+json">{JSON.stringify(json)}</script>
+  // 3Dlor is a brand of Radlor, not a company of its own: a Brand node with its profiles, tied to the Organization
+  const brand = {
+    '@type': 'Brand',
+    '@id': `${SITE_URL}${V3D_PATH}#brand`,
+    name: V3D_NAME,
+    url: `${SITE_URL}${V3D_PATH}`,
+    logo: `${SITE_URL}/brand/3dlor/3dlor-horizontal.svg`,
+    description: 'Short 3D how-to, setup and fix videos for everyday products, by Radlor.',
+    sameAs: V3D_SOCIAL.map(s => s.url),
+  }
+  const graph = { '@context': 'https://schema.org', '@graph': [json, brand, { '@id': `${SITE_URL}/#organization`, brand: { '@id': brand['@id'] } }] }
+  return <script type="application/ld+json">{JSON.stringify(graph).replace(/</g, '\\u003c')}</script>
 }
 
 const btn = 'rl-cta inline-flex min-h-11 items-center rounded-full px-6 py-3 font-medium'
@@ -84,6 +95,12 @@ export default function ThreeDVideos() {
         <Link href={V3D_SIGNUP_PATH} className={`${primary} mt-6`}>Sign up</Link>
         <p className="mt-4 text-sm text-muted">Already a customer? <Link href={V3D_SIGNIN_PATH} className="rl-link text-accent">Sign in</Link></p>
         <p className="mt-6"><Link href={WHY_PATH} className="rl-link text-accent">The research and its limits</Link></p>
+        <p className="mt-6 text-sm text-muted">
+          Follow {V3D_NAME}:{' '}
+          {V3D_SOCIAL.map((s, i) => (
+            <span key={s.name}>{i > 0 && ' · '}<a href={s.url} rel="me noopener" target="_blank" className="rl-link text-accent">{s.name}</a></span>
+          ))}
+        </p>
       </section>
       <ServiceJsonLd />
     </>
