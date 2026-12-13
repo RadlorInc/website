@@ -4,7 +4,6 @@ import { COMPANY, HELP_PATH, SAMPLES_PATH, SITE_URL, V3D_NAME, V3D_PATH } from '
 import { listLibrary } from '@/app/help/_lib/data.ts'
 import { clock } from '@/app/help/_lib/help.ts'
 import { HELP_NOTE } from '@/app/help/_lib/seo.ts'
-import { YOUTUBE_CHANNEL } from '@/app/help/_lib/youtube.ts'
 
 /**
  * The help library: every help page that the index rule allows (app/help/_lib/seo.ts `indexable`), grouped by brand.
@@ -67,7 +66,6 @@ export default async function HelpLibrary() {
         </div>
       ))}
       <p className="mt-10 text-sm text-muted">{HELP_NOTE} The brand names only say which product a video is for.</p>
-      <p className="mt-3 text-sm"><a href={YOUTUBE_CHANNEL} target="_blank" rel="noopener" className="rl-link text-accent">3Dlor on YouTube ↗</a></p>
       <p className="mt-10 text-lg">
         Want this for your product? <Link href={V3D_PATH} className="rl-link text-accent">See {V3D_NAME}</Link>
         {' '}or <Link href={SAMPLES_PATH} className="rl-link text-accent">the samples</Link>.

@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getBrand } from '@/app/help/_lib/data.ts'
-import { YOUTUBE_CHANNEL } from '@/app/help/_lib/youtube.ts'
 import { clock } from '@/app/help/_lib/help.ts'
 
 /**
@@ -50,7 +49,7 @@ export default async function BrandHelp({ params }: Props) {
         ))}
       </ul>
       <footer className="mt-16 border-t border-line pt-6 text-sm text-muted">
-        Help videos made with <a href="/3dlor" className="rl-link text-accent">3Dlor</a> by Radlor. <a href={YOUTUBE_CHANNEL} target="_blank" rel="noopener" className="rl-link text-accent">3Dlor on YouTube ↗</a>
+        Help videos made with <a href="/3dlor" className="rl-link text-accent">3Dlor</a> by Radlor.
       </footer>
     </main>
   )
