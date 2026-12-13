@@ -17,6 +17,7 @@
  * ⚠️ No Google Indexing API: Google allows it only for job postings and livestreams. The sitemap is the way in.
  */
 import type { Product } from './help.ts'
+import { youtubeUrl } from './youtube.ts'
 
 /** Shown on every help page and said in every description and VideoObject (founder rule for 3Dlor samples). */
 export const HELP_NOTE = 'Our own sample. Not the maker’s official instructions.'
@@ -116,6 +117,8 @@ export function helpJsonLd(p: Product & { created_at?: string }, site: string): 
       thumbnailUrl: parts.filter(pt => pt.still_path).map(pt => `${site}/api/help/still/${pt.id}`).slice(0, 3),
       ...(uploadDate ? { uploadDate } : {}),
       duration: isoDuration(v.duration_s),
+      // the same film on YouTube (app/help/_lib/youtube.ts): the page and the channel point to each other
+      ...(youtubeUrl(v.model_id) ? { sameAs: youtubeUrl(v.model_id) } : {}),
       // the first video is what the page plays; any other one opens with its first part
       url: i === 0 || !first ? page : `${page}?part=${first.id}`,
       inLanguage: 'en',

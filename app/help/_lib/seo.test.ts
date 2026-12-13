@@ -112,3 +112,14 @@ test('the sitemap lists only indexable pages, on the canonical host', () => {
   assert.deepEqual(rows.map(r => r.url), ['https://radlor.com/help/whisker/litter-robot-4'])
   assert.equal(rows[0].lastModified, '2026-12-12T10:00:00+00:00')
 })
+
+test('a video with a public YouTube twin names it in sameAs; the others do not', async () => {
+  const { youtubeUrl } = await import('./youtube.ts')
+  assert.equal(youtubeUrl('ipseal'), 'https://www.youtube.com/watch?v=WosXOaRIgsQ')
+  assert.equal(youtubeUrl('nope'), null)
+  assert.equal(youtubeUrl('constructor'), null)   // not an own key
+  const p = published(); p.videos[0].model_id = 'ipseal'
+  const g = (helpJsonLd(p, SITE) as { '@graph': Record<string, unknown>[] })['@graph']
+  assert.equal(g[0].sameAs, 'https://www.youtube.com/watch?v=WosXOaRIgsQ')
+  assert.equal('sameAs' in g[1], false)
+})
