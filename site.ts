@@ -126,6 +126,18 @@ export const V3D_SIGNUP_PATH = '/3dlor/signup'
 export const V3D_SIGNIN_PATH = '/3dlor/signin'
 export const V3D_ACCOUNT_PATH = '/3dlor/account'
 /**
+ * 3Dlor's own channel profiles (13 Dec 2026): the how-to audience follows 3Dlor, B2B follows Radlor (founder, 12 Dec).
+ * Feeds the `Brand.sameAs` of /3dlor and the visible "Follow 3Dlor" row there. Platform profile URLs, checked by
+ * scripts/check-social.sh like SOCIAL. Each profile links back to radlor.com (YouTube, Facebook: /help; Pinterest:
+ * radlor.com, claimed site). Instagram had no link on 13 Dec: add radlor.com/help there.
+ */
+export const V3D_SOCIAL: { name: string; url: string }[] = [
+  { name: 'YouTube', url: 'https://www.youtube.com/@3dlor' },
+  { name: 'Pinterest', url: 'https://www.pinterest.com/3dlor/' },
+  { name: 'Facebook', url: 'https://www.facebook.com/people/3Dlor/61597408773815/' },
+  { name: 'Instagram', url: 'https://www.instagram.com/3dlor_radlorinc/' },
+]
+/**
  * The site's main action (founder, 2026-11-23: 3Dlor is the focus product): the header button on every company page
  * and the home hero's first button, both to V3D_SIGNUP_PATH.
  * ⚠️ TRUE IN BOTH STATES. Until sign-up opens, that page says "Sign-up is not open yet. Write to us and we will set you
