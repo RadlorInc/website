@@ -19,6 +19,8 @@ export type Part = { id: string; position: number; title: string; start_s: numbe
 export type Video = {
   id: string; position: number; title: string; model_id: string; duration_s: number; audio_path: string | null
   script: { steps: Step[] }; parts: Part[]
+  /** The rendered MP4 of the same film (bucket path); with it the video has its own watch page. See seo.ts. */
+  video_path?: string | null; video_width?: number | null; video_height?: number | null
 }
 export type Product = {
   id: string; brand_slug: string; product_slug: string; brand_name: string; product_name: string; videos: Video[]

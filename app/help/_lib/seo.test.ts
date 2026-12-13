@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Product } from './help.ts'
-import { HELP_NOTE, helpDescription, helpJsonLd, helpRobots, helpSitemap, helpTitle, indexable, isoDuration, jsonLdText, task } from './seo.ts'
+import { HELP_NOTE, helpDescription, helpJsonLd, helpRobots, helpSitemap, helpTitle, indexable, isoDuration, jsonLdText, task, videoSlugs, watchJsonLd, watchPath, watchable } from './seo.ts'
 
 const SITE = 'https://radlor.com'
 const part = (id: string, start: number, end: number, still: string | null = `s/${id}.webp`) =>
@@ -109,4 +109,54 @@ test('the sitemap lists only indexable pages, on the canonical host', () => {
   const rows = helpSitemap([published(), draft, demo], SITE)
   assert.deepEqual(rows.map(r => r.url), ['https://radlor.com/help/whisker/litter-robot-4'])
   assert.equal(rows[0].lastModified, '2026-12-12T10:00:00+00:00')
+})
+
+// ---------- watch pages (13 Dec 2026) ----------
+
+const withMp4 = () => { const p = published(); p.videos[0].video_path = 'whisker/litter-robot-4/0-video.mp4'; p.videos[0].video_width = 1280; p.videos[0].video_height = 720; return p }
+
+test('video slugs: the task in URL words, a repeat gets -2', () => {
+  assert.deepEqual(videoSlugs([{ title: 'Clean the curtain sensors' }, { title: 'How to set up Wi-Fi' }, { title: 'Clean the curtain sensors' }, { title: '¿¡' }]),
+    ['clean-the-curtain-sensors', 'set-up-wi-fi', 'clean-the-curtain-sensors-2', 'video'])
+})
+
+test('a watch page only for a video with its MP4, on an indexable product', () => {
+  const p = withMp4()
+  assert.equal(watchable(p, p.videos[0]), true)
+  assert.equal(watchable(p, p.videos[1]), false)
+  p.published = false
+  assert.equal(watchable(p, p.videos[0]), false)
+  assert.equal(watchJsonLd(p, p.videos[0], 'clean-the-curtain-sensors', SITE), null)
+})
+
+test('watch page JSON-LD: one VideoObject with contentUrl, clips at ?t=', () => {
+  const p = withMp4()
+  const ld = watchJsonLd(p, p.videos[0], 'clean-the-curtain-sensors', SITE) as { '@graph': Record<string, unknown>[] }
+  const vids = ld['@graph'].filter(n => n['@type'] === 'VideoObject')
+  assert.equal(vids.length, 1)
+  const v = vids[0] as Record<string, unknown> & { hasPart: { url: string; startOffset: number }[] }
+  const at = `${SITE}/help/whisker/litter-robot-4/clean-the-curtain-sensors`
+  assert.equal(v.url, at)
+  assert.equal(v.contentUrl, `${at}/video.mp4`)
+  assert.equal(v.embedUrl, undefined)
+  assert.equal(v.width, 1280)
+  assert.ok(v.name && v.uploadDate && (v.thumbnailUrl as string[]).length)
+  assert.deepEqual(v.hasPart.map(c => c.url), [`${at}?t=0`, `${at}?t=20`, `${at}?t=40`])
+  assert.ok(String(v.description).includes(HELP_NOTE))
+})
+
+test('product page: a video with a watch page leaves its VideoObject there, listed in an ItemList', () => {
+  const ld = helpJsonLd(withMp4(), SITE) as { '@graph': Record<string, unknown>[] }
+  const vids = ld['@graph'].filter(n => n['@type'] === 'VideoObject')
+  assert.equal(vids.length, 1)
+  assert.equal(vids[0].contentUrl, undefined)
+  const list = ld['@graph'].find(n => n['@type'] === 'ItemList') as { itemListElement: { url: string }[] }
+  assert.deepEqual(list.itemListElement.map(i => i.url), [`${SITE}/help/whisker/litter-robot-4/clean-the-curtain-sensors`])
+  // no MP4 anywhere: as before, no ItemList
+  assert.equal((helpJsonLd(published(), SITE) as { '@graph': Record<string, unknown>[] })['@graph'].some(n => n['@type'] === 'ItemList'), false)
+})
+
+test('sitemap: the product page, then its watch pages', () => {
+  const p = withMp4()
+  assert.deepEqual(helpSitemap([p], SITE).map(r => r.url), [`${SITE}/help/whisker/litter-robot-4`, `${SITE}${watchPath(p, 'clean-the-curtain-sensors')}`])
 })

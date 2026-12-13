@@ -115,11 +115,15 @@ async function main() {
     brand_slug: h.brand_slug, product_slug: h.product_slug, brand_name: h.brand_name, product_name: h.product_name,
     ...(h.order_id ? { order_id: h.order_id } : {}),
   }, 'return=representation,resolution=merge-duplicates')
+  // the MP4 of a video (scripts/help-video-upload.mjs) stays when the same film is at the same place; a changed film needs a new MP4
+  const kept = new Map((await rest(`v3d_help_videos?select=position,model_id,duration_s,video_path,video_width,video_height&product_id=eq.${prod.id}&video_path=not.is.null`, 'GET'))
+    .map(r => [`${r.position}:${r.model_id}:${Number(r.duration_s).toFixed(2)}`, { video_path: r.video_path, video_width: r.video_width, video_height: r.video_height }]))
   await rest(`v3d_help_videos?product_id=eq.${prod.id}`, 'DELETE', undefined, 'return=minimal')
   for (const [i, v] of h.videos.entries()) {
     const audio = v._audio ? await put(`${base}/${i}-voice${path.extname(v._audio).toLowerCase()}`, v._audio) : null
     const [row] = await rest('v3d_help_videos', 'POST', {
       product_id: prod.id, position: i, title: v.title, model_id: v.model_id, script: { steps: v._steps }, duration_s: v._duration, audio_path: audio,
+      ...(kept.get(`${i}:${v.model_id}:${Number(v._duration).toFixed(2)}`) ?? {}),
     })
     const parts = []
     for (const [j, p] of v.parts.entries()) parts.push({

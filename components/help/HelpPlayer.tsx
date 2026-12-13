@@ -40,9 +40,10 @@ const ms = () => performance.now()
 const VIEW0 = { az: 0, el: 0, zoom: 1 }
 
 // counts: the HELP_COUNTS switch (off until the founder and the lawyer approve the privacy text that says so)
-type Props = { product: Product; initialQuery: string; initialHits: Hit[]; initialPart: string; counts: boolean }
+// watch: video id -> its watch page (the same video as an MP4), for the videos that have one
+type Props = { product: Product; initialQuery: string; initialHits: Hit[]; initialPart: string; counts: boolean; watch?: Record<string, string> }
 
-export function HelpPlayer({ product, initialQuery, initialHits, initialPart, counts }: Props) {
+export function HelpPlayer({ product, initialQuery, initialHits, initialPart, counts, watch = {} }: Props) {
   const count = (part: string, kind: Kind) => { if (counts) send(part, kind) }
   const docs = useMemo(() => index(product), [product])
   const lines = useMemo(() => Object.fromEntries(product.videos.map(v => [v.id, timeline(v.script.steps)])), [product])
@@ -377,7 +378,10 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
         {product.videos.map(v => (
           <article key={v.id}>
             <h2 className="text-xl font-semibold tracking-[-0.02em]">{v.title}</h2>
-            <p className="text-sm text-muted">{clock(v.duration_s)}</p>
+            <p className="text-sm text-muted">
+              {clock(v.duration_s)}
+              {watch[v.id] && <> · <a href={watch[v.id]} className="rl-link text-accent">Watch as a video</a></>}
+            </p>
             <ol className="mt-3 divide-y divide-line border border-line bg-surface">
               {v.parts.map((p, i) => (
                 <li key={p.id} className={`p-3 ${part?.id === p.id ? 'bg-[#efe9dc] shadow-[inset_3px_0_0_var(--foreground)]' : ''}`}>
