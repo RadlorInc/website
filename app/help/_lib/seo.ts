@@ -51,18 +51,22 @@ export function task(title: string): string {
   return /^[A-Z][a-z]+(\s|$)/.test(t) ? t[0].toLowerCase() + t.slice(1) : t
 }
 
-/** "<Product>: how to <task>" (the words an owner types), with a second task when it fits in 65 characters. */
-export function helpTitle(p: Pick<Product, 'product_name' | 'videos'>): string {
+/** The name an owner searches: the brand first unless the product name already starts with it ("Ooni Koda 16"). */
+export const fullName = (p: Pick<Product, 'brand_name' | 'product_name'>) =>
+  p.product_name.toLowerCase().startsWith(p.brand_name.toLowerCase()) ? p.product_name : `${p.brand_name} ${p.product_name}`
+
+/** "<Brand Product>: how to <task>" (the words an owner types), with a second task when it fits in 65 characters. */
+export function helpTitle(p: Pick<Product, 'brand_name' | 'product_name' | 'videos'>): string {
   const tasks = p.videos.map(v => task(v.title))
-  if (!tasks.length) return `${p.product_name} help videos`
-  const one = `${p.product_name}: how to ${tasks[0]}`
+  if (!tasks.length) return `${fullName(p)} help videos`
+  const one = `${fullName(p)}: how to ${tasks[0]}`
   const two = tasks.length > 1 ? `${one} and ${tasks[1]}` : one
   return two.length <= 65 ? two : one
 }
 
 /** First sentence stands alone (search results cut near 155 characters); the note follows. */
 export function helpDescription(p: Pick<Product, 'brand_name' | 'product_name' | 'videos'>): string {
-  const name = p.product_name.toLowerCase().startsWith(p.brand_name.toLowerCase()) ? p.product_name : `${p.brand_name} ${p.product_name}`
+  const name = fullName(p)
   const tasks = p.videos.map(v => task(v.title))
   let list = tasks[0] ?? 'set up and use it'
   for (let i = 1; i < tasks.length; i++) {
@@ -107,8 +111,8 @@ export function helpJsonLd(p: Product & { created_at?: string }, site: string): 
     return {
       '@type': 'VideoObject',
       '@id': `${page}#video-${v.id}`,
-      name: `${p.product_name}: how to ${task(v.title)}`,
-      description: `How to ${task(v.title)} on the ${p.product_name}, in ${parts.length} short 3D ${parts.length === 1 ? 'step' : 'steps'}. ${HELP_NOTE}`,
+      name: `${fullName(p)}: how to ${task(v.title)}`,
+      description: `How to ${task(v.title)} on the ${fullName(p)}, in ${parts.length} short 3D ${parts.length === 1 ? 'step' : 'steps'}. ${HELP_NOTE}`,
       thumbnailUrl: parts.filter(pt => pt.still_path).map(pt => `${site}/api/help/still/${pt.id}`).slice(0, 3),
       ...(uploadDate ? { uploadDate } : {}),
       duration: isoDuration(v.duration_s),

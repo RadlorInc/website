@@ -52,9 +52,11 @@ test('title and description use the owner’s search words', () => {
   assert.equal(task('How to Reset the lock'), 'reset the lock')
   assert.equal(task('Wi-Fi setup'), 'Wi-Fi setup')
   assert.equal(task('LED codes'), 'LED codes')
-  assert.equal(helpTitle(published()), 'Litter-Robot 4: how to clean the curtain sensors')   // two tasks are over 65 chars
-  const short = published(); short.product_name = 'LR4'
+  assert.equal(helpTitle(published()), 'Whisker Litter-Robot 4: how to clean the curtain sensors')   // two tasks are over 65 chars
+  const short = published(); short.product_name = 'LR4'; short.brand_name = 'LR'   // name starts with the brand: no prefix
   assert.equal(helpTitle(short), 'LR4: how to clean the curtain sensors and change the drawer liner')
+  const branded = published(); branded.product_name = 'Whisker Litter-Robot 4'   // the brand is not said twice
+  assert.equal(helpTitle(branded), 'Whisker Litter-Robot 4: how to clean the curtain sensors')
   const d = helpDescription(published())
   assert.ok(d.startsWith('How to clean the curtain sensors and change the drawer liner on the Whisker Litter-Robot 4.'))
   assert.ok(d.split('. ')[0].length < 155)
@@ -84,7 +86,7 @@ test('the JSON-LD has a valid VideoObject per video and a BreadcrumbList, and cl
     // no video file exists, so none is claimed; no maker logo or brand node
     for (const k of ['contentUrl', 'embedUrl', 'logo', 'brand', 'image']) assert.equal(k in v, false, k)
   }
-  assert.equal(vids[0].name, 'Litter-Robot 4: how to clean the curtain sensors')
+  assert.equal(vids[0].name, 'Whisker Litter-Robot 4: how to clean the curtain sensors')
   // the 62 s video has key moments by the page's own deep link; the 20 s one is too short for them
   const clips = vids[0].hasPart as Record<string, unknown>[]
   assert.equal(clips.length, 3)
@@ -100,7 +102,7 @@ test('the JSON-LD text can not close its script tag', () => {
   const p = published(); p.product_name = 'X</script><script>alert(1)</script>'
   const t = jsonLdText(helpJsonLd(p, SITE)!)
   assert.equal(t.includes('</'), false)
-  assert.equal((JSON.parse(t) as { '@graph': { name?: string }[] })['@graph'][0].name?.startsWith('X</script>'), true)
+  assert.equal((JSON.parse(t) as { '@graph': { name?: string }[] })['@graph'][0].name?.startsWith('Whisker X</script>'), true)
 })
 
 test('the sitemap lists only indexable pages, on the canonical host', () => {
