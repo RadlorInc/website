@@ -84,13 +84,15 @@ export async function getBrand(brand: string): Promise<{ name: string; cards: Ca
 
 /** Every published product with what the index rule needs, for the sitemap. Empty when the database is not set up. */
 export type IndexRow = { brand_slug: string; product_slug: string; published: boolean; created_at: string
-  videos: { audio_path: string | null; parts: { still_path: string | null }[] }[] }
+  videos: { title: string; position: number; audio_path: string | null; parts: { still_path: string | null }[] }[] }
 export async function listPublished(): Promise<IndexRow[]> {
   if (!configured()) return []
-  type R = Omit<IndexRow, 'videos'> & { v3d_help_videos: { audio_path: string | null; v3d_help_parts: { still_path: string | null }[] }[] }
-  const sel = 'brand_slug,product_slug,published,created_at,v3d_help_videos(audio_path,v3d_help_parts(still_path))'
+  type V = Omit<IndexRow['videos'][number], 'parts'> & { v3d_help_parts: { still_path: string | null }[] }
+  type R = Omit<IndexRow, 'videos'> & { v3d_help_videos: V[] }
+  const sel = 'brand_slug,product_slug,published,created_at,v3d_help_videos(title,position,audio_path,v3d_help_parts(still_path))'
   const rows = await anon<R[]>(`v3d_help_products?select=${sel}&published=eq.true&order=brand_slug.asc,product_slug.asc&limit=1000`)
-  return rows.map(({ v3d_help_videos, ...r }) => ({ ...r, videos: v3d_help_videos.map(v => ({ audio_path: v.audio_path, parts: v.v3d_help_parts })) }))
+  // videos in page order: the video page slugs (seo.ts videoSlugs) number repeats in this order
+  return rows.map(({ v3d_help_videos, ...r }) => ({ ...r, videos: v3d_help_videos.map(({ v3d_help_parts, ...v }) => ({ ...v, parts: v3d_help_parts })).sort((a, b) => a.position - b.position) }))
 }
 
 /** One brand on the help library page (/help): its name, its hub, and its products that pass the index rule. */

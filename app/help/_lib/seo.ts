@@ -16,7 +16,7 @@
  *
  * ⚠️ No Google Indexing API: Google allows it only for job postings and livestreams. The sitemap is the way in.
  */
-import type { Product } from './help.ts'
+import type { Product, Video } from './help.ts'
 import { youtubeUrl } from './youtube.ts'
 
 /** Shown on every help page and said in every description and VideoObject (founder rule for 3Dlor samples). */
@@ -56,13 +56,17 @@ export function task(title: string): string {
 export const fullName = (p: Pick<Product, 'brand_name' | 'product_name'>) =>
   p.product_name.toLowerCase().startsWith(p.brand_name.toLowerCase()) ? p.product_name : `${p.brand_name} ${p.product_name}`
 
-/** "<Brand Product>: how to <task>" (the words an owner types), with a second task when it fits in 65 characters. */
+/**
+ * The product page title: the overview, "<Brand Product> help: how to <task>, <task> …" within 70 characters.
+ * Each question has its own video page ("How to <task> on the <Brand Product>", videoTitle), so the two never match.
+ */
 export function helpTitle(p: Pick<Product, 'brand_name' | 'product_name' | 'videos'>): string {
   const tasks = p.videos.map(v => task(v.title))
   if (!tasks.length) return `${fullName(p)} help videos`
-  const one = `${fullName(p)}: how to ${tasks[0]}`
-  const two = tasks.length > 1 ? `${one} and ${tasks[1]}` : one
-  return two.length <= 65 ? two : one
+  let title = `${fullName(p)} help: how to ${tasks[0]}`
+  if (title.length > 70) return `${fullName(p)} help videos`
+  for (const t of tasks.slice(1)) { if (`${title}, ${t}`.length > 70) break; title = `${title}, ${t}` }
+  return title
 }
 
 /** First sentence stands alone (search results cut near 155 characters); the note follows. */
@@ -84,61 +88,134 @@ export function isoDuration(s: number): string {
   return `PT${m ? `${m}M` : ''}${r || !m ? `${r}S` : ''}`
 }
 
+// ---------- one page per video (13 Dec 2026, founder: "har video ka alag page") ----------
+//
+// A Google "how to ..." search should land on a page about exactly that question. So each video has its own page
+// /help/<brand>/<product>/<video>: the how-to as H1 and title, the 3D player on that video, every step's words, and the
+// VideoObject. The product page is the overview: its own title, an ItemList of the video pages, a link from each video.
+// One VideoObject per video, on its own page only (never twice).
+//
+// ⚠️ NO contentUrl, on purpose: the film plays live in 3D (founder, 13 Dec: no MP4 stored or served; #53 closed). A
+// canvas is no video element, so Google gives these pages no video result; YouTube carries the video results. When a
+// video has a public YouTube twin (youtube.ts) the VideoObject names it in sameAs and embedUrl (YouTube's own player).
+
+/** URL word of each video: its task in a-z0-9 and dashes; a repeat in the same product gets -2, -3. Stable while the title stays. */
+export function videoSlugs(videos: { title: string }[]): string[] {
+  const seen = new Map<string, number>()
+  return videos.map(v => {
+    const base = task(v.title).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70).replace(/-$/, '') || 'video'
+    const n = (seen.get(base) ?? 0) + 1
+    seen.set(base, n)
+    return n === 1 ? base : `${base}-${n}`
+  })
+}
+
+export const videoPath = (p: Pick<Product, 'brand_slug' | 'product_slug'>, slug: string) => `${helpPath(p)}/${slug}`
+
 /**
- * The JSON-LD of a help page: one VideoObject per video, and a BreadcrumbList. Null when the page is not indexable.
- *
- * ⚠️ NO contentUrl AND NO embedUrl, on purpose. The film plays live in 3D in the browser: there is no video file to
- * name (contentUrl must be the file's bytes), and Google says embedUrl must be a separate player URL, not the watch
- * page itself. Google requires only name, thumbnailUrl and uploadDate. No maker logo and no `brand` node either.
- * Key moments: each part is a Clip, opened by the page's own deep link ?part=<id> (Google: videos of 30 s or more,
- * no two clips with the same start).
+ * Is the title an instruction ("Clean the cooker") or a topic ("Pressure cooking", "If the flame goes out")? Only an
+ * instruction reads well after "How to". Checked against the first word; add a verb here when a new title needs it.
  */
+const VERBS = new Set(('add adjust assemble attach calibrate change charge check clean close connect cook descale drain empty fill fit fix '
+  + 'flush free grind hang heat install knock light lock make mount open pair pull put read refit release remove replace reset run '
+  + 'sanitize set start steam stop store swap test turn unlock update use wash wire').split(' '))
+export const isInstruction = (title: string) => VERBS.has(task(title).split(/[\s:,-]/)[0].toLowerCase())
+
+// an instruction starts with a verb, so its first letter is always safe to lower ("Grind, dose", "Flush-mount");
+// a topic keeps its words, and a second colon becomes a dash ("first use – water filter and flush")
+const verbFirst = (title: string) => { const t = task(title); return t[0].toLowerCase() + t.slice(1) }
+const topic = (title: string) => task(title).replace(/:\s*/g, ' – ')
+
+/** What a link to a video says: "How to clean the cooker" or, for a topic, "Pressure cooking". */
+export const howTo = (title: string) => {
+  if (isInstruction(title)) return `How to ${verbFirst(title)}`
+  const t = topic(title)
+  return t[0].toUpperCase() + t.slice(1)
+}
+
+/**
+ * The question as an owner types it, the H1 and title of a video page: "How to clean and refit the sealing ring on the
+ * Instant Pot Duo 6 qt"; for a topic, "Instant Pot Duo 6 qt: pressure cooking".
+ */
+export const videoTitle = (p: Pick<Product, 'brand_name' | 'product_name'>, v: { title: string }) =>
+  isInstruction(v.title) ? `How to ${verbFirst(v.title)} on the ${fullName(p)}` : `${fullName(p)}: ${topic(v.title)}`
+
+/** "<n> short 3D steps: <step>, <step> …" (first sentence under 155 characters), then the note. */
+export function videoDescription(p: Pick<Product, 'brand_name' | 'product_name'>, v: Pick<Video, 'parts' | 'duration_s'>): string {
+  const n = v.parts.length
+  let steps = ''
+  for (const pt of v.parts) {
+    const next = steps ? `${steps}, ${pt.title.toLowerCase()}` : pt.title
+    if (next.length > 110) break
+    steps = next
+  }
+  const cut = steps.length < v.parts.map(pt => pt.title).join(', ').length
+  return `${n} short 3D ${n === 1 ? 'step' : 'steps'}${steps ? `: ${steps}${cut ? ' and more' : ''}` : ''}. ${HELP_NOTE}`
+}
+
+const crumbs = (p: Product, site: string, extra: { name: string; item: string }[] = []) => ({
+  '@type': 'BreadcrumbList',
+  itemListElement: [
+    { name: 'Help', item: `${site}/help` },
+    { name: p.brand_name, item: `${site}/help/${p.brand_slug}` },
+    { name: fullName(p), item: `${site}${helpPath(p)}` },
+    ...extra,
+  ].map((c, i) => ({ '@type': 'ListItem', position: i + 1, ...c })),
+})
+
+/** The JSON-LD of a product page (the overview): an ItemList of its video pages and a BreadcrumbList. Null when not indexable. */
 export function helpJsonLd(p: Product & { created_at?: string }, site: string): object | null {
   if (!indexable(p)) return null
-  const page = `${site}${helpPath(p)}`
-  const uploadDate = p.created_at ? new Date(p.created_at).toISOString() : undefined
-  const videos = p.videos.map((v, i) => {
-    const parts = [...v.parts].sort((a, b) => a.start_s - b.start_s)
-    const starts = new Set<number>()
-    const clips = v.duration_s >= 30
-      ? parts.filter(pt => { const s = Math.floor(pt.start_s); if (starts.has(s)) return false; starts.add(s); return true })
-        .map(pt => ({
-          '@type': 'Clip', name: pt.title,
-          startOffset: Math.floor(pt.start_s), endOffset: Math.ceil(pt.end_s),
-          url: `${page}?part=${pt.id}`,
-        }))
-      : []
-    const first = parts[0]
-    return {
-      '@type': 'VideoObject',
-      '@id': `${page}#video-${v.id}`,
-      name: `${fullName(p)}: how to ${task(v.title)}`,
-      description: `How to ${task(v.title)} on the ${fullName(p)}, in ${parts.length} short 3D ${parts.length === 1 ? 'step' : 'steps'}. ${HELP_NOTE}`,
-      thumbnailUrl: parts.filter(pt => pt.still_path).map(pt => `${site}/api/help/still/${pt.id}`).slice(0, 3),
-      ...(uploadDate ? { uploadDate } : {}),
-      duration: isoDuration(v.duration_s),
-      // the same film on YouTube (app/help/_lib/youtube.ts): the page and the channel point to each other
-      ...(youtubeUrl(v.model_id) ? { sameAs: youtubeUrl(v.model_id) } : {}),
-      // the first video is what the page plays; any other one opens with its first part
-      url: i === 0 || !first ? page : `${page}?part=${first.id}`,
-      inLanguage: 'en',
-      isAccessibleForFree: true,
-      publisher: { '@id': `${site}/#organization` },
-      ...(clips.length ? { hasPart: clips } : {}),
-    }
-  })
+  const slugs = videoSlugs(p.videos)
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      ...videos,
       {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Radlor', item: site },
-          { '@type': 'ListItem', position: 2, name: `${p.brand_name} help videos`, item: `${site}/help/${p.brand_slug}` },
-          { '@type': 'ListItem', position: 3, name: p.product_name, item: page },
-        ],
+        '@type': 'ItemList', name: `${fullName(p)} help videos`,
+        itemListElement: p.videos.map((v, i) => ({ '@type': 'ListItem', position: i + 1, name: videoTitle(p, v), url: `${site}${videoPath(p, slugs[i])}` })),
       },
+      crumbs(p, site),
+    ],
+  }
+}
+
+/**
+ * The JSON-LD of one video page: its VideoObject and a BreadcrumbList (Help > Brand > Product > Video). Null when the
+ * product is not indexable. Google requires name, thumbnailUrl and uploadDate. Key moments: each part is a Clip, opened
+ * by the page's own deep link ?part=<id> (Google: videos of 30 s or more, no two clips with the same start).
+ */
+export function videoJsonLd(p: Product & { created_at?: string }, v: Video, slug: string, site: string): object | null {
+  if (!indexable(p)) return null
+  const page = `${site}${videoPath(p, slug)}`
+  const parts = [...v.parts].sort((a, b) => a.start_s - b.start_s)
+  const starts = new Set<number>()
+  const clips = v.duration_s >= 30
+    ? parts.filter(pt => { const s = Math.floor(pt.start_s); if (starts.has(s)) return false; starts.add(s); return true })
+      .map(pt => ({ '@type': 'Clip', name: pt.title, startOffset: Math.floor(pt.start_s), endOffset: Math.ceil(pt.end_s), url: `${page}?part=${pt.id}` }))
+    : []
+  const yt = youtubeUrl(v.model_id)
+  const ytId = yt?.split('v=')[1]
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'VideoObject',
+        '@id': `${page}#video`,
+        name: videoTitle(p, v),
+        description: `${videoTitle(p, v)}, in ${parts.length} short 3D ${parts.length === 1 ? 'step' : 'steps'}. ${HELP_NOTE}`,
+        thumbnailUrl: parts.filter(pt => pt.still_path).map(pt => `${site}/api/help/still/${pt.id}`).slice(0, 3),
+        ...(p.created_at ? { uploadDate: new Date(p.created_at).toISOString() } : {}),
+        duration: isoDuration(v.duration_s),
+        // the same film on YouTube (youtube.ts): the page and the channel point to each other
+        ...(yt ? { sameAs: yt, embedUrl: `https://www.youtube.com/embed/${ytId}` } : {}),
+        url: page,
+        inLanguage: 'en',
+        isAccessibleForFree: true,
+        publisher: { '@id': `${site}/#organization` },
+        ...(clips.length ? { hasPart: clips } : {}),
+      },
+      crumbs(p, site, [{ name: v.title, item: page }]),
     ],
   }
 }
@@ -146,12 +223,12 @@ export function helpJsonLd(p: Product & { created_at?: string }, site: string): 
 /** JSON for a <script> tag: a "<" in a product name can not close the tag. */
 export const jsonLdText = (json: object) => JSON.stringify(json).replace(/</g, '\\u003c')
 
-/** Sitemap rows: only the indexable pages, with the canonical host. */
-export function helpSitemap(list: (IndexInput & { created_at?: string })[], site: string) {
-  return list.filter(indexable).map(p => ({
-    url: `${site}${helpPath(p)}`,
-    ...(p.created_at ? { lastModified: p.created_at } : {}),
-    changeFrequency: 'monthly' as const,
-    priority: 0.6,
-  }))
+/** Sitemap rows: only the indexable products, with the canonical host; each product page, then its video pages. */
+export type SitemapInput = Omit<IndexInput, 'videos'> & { created_at?: string; videos: (IndexInput['videos'][number] & { title?: string })[] }
+export function helpSitemap(list: SitemapInput[], site: string) {
+  return list.filter(p => indexable(p)).flatMap(p => {
+    const row = (url: string) => ({ url, ...(p.created_at ? { lastModified: p.created_at } : {}), changeFrequency: 'monthly' as const, priority: 0.6 })
+    const slugs = videoSlugs(p.videos.map(v => ({ title: v.title ?? '' })))
+    return [row(`${site}${helpPath(p)}`), ...p.videos.flatMap((v, i) => (v.title ? [row(`${site}${videoPath(p, slugs[i])}`)] : []))]
+  })
 }
