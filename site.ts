@@ -129,13 +129,15 @@ export const V3D_ACCOUNT_PATH = '/3dlor/account'
  * 3Dlor's own channel profiles (13 Dec 2026): the how-to audience follows 3Dlor, B2B follows Radlor (founder, 12 Dec).
  * Feeds the `Brand.sameAs` of /3dlor and the visible "Follow 3Dlor" row there. Platform profile URLs, checked by
  * scripts/check-social.sh like SOCIAL. Each profile links back to radlor.com (YouTube, Facebook: /help; Pinterest:
- * radlor.com, claimed site). Instagram had no link on 13 Dec: add radlor.com/help there.
+ * radlor.com, claimed site). Instagram and Threads link radlor.com/help (set by the founder on 13 Dec; Threads was made
+ * from the Instagram account that night).
  */
 export const V3D_SOCIAL: { name: string; url: string }[] = [
   { name: 'YouTube', url: 'https://www.youtube.com/@3dlor' },
   { name: 'Pinterest', url: 'https://www.pinterest.com/3dlor/' },
   { name: 'Facebook', url: 'https://www.facebook.com/people/3Dlor/61597408773815/' },
   { name: 'Instagram', url: 'https://www.instagram.com/3dlor_radlorinc/' },
+  { name: 'Threads', url: 'https://www.threads.com/@3dlor_radlorinc' },
 ]
 /**
  * The site's main action (founder, 2026-11-23: 3Dlor is the focus product): the header button on every company page
