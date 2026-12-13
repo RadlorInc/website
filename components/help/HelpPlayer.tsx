@@ -40,9 +40,11 @@ const ms = () => performance.now()
 const VIEW0 = { az: 0, el: 0, zoom: 1 }
 
 // counts: the HELP_COUNTS switch (off until the founder and the lawyer approve the privacy text that says so)
-type Props = { product: Product; initialQuery: string; initialHits: Hit[]; initialPart: string; counts: boolean }
+// single: a video page (one video in product.videos): no search, and every step's words shown open under "Steps".
+// pages: video id -> its own page, for the product page's video titles.
+type Props = { product: Product; initialQuery: string; initialHits: Hit[]; initialPart: string; counts: boolean; single?: boolean; pages?: Record<string, string> }
 
-export function HelpPlayer({ product, initialQuery, initialHits, initialPart, counts }: Props) {
+export function HelpPlayer({ product, initialQuery, initialHits, initialPart, counts, single = false, pages = {} }: Props) {
   const count = (part: string, kind: Kind) => { if (counts) send(part, kind) }
   const docs = useMemo(() => index(product), [product])
   const lines = useMemo(() => Object.fromEntries(product.videos.map(v => [v.id, timeline(v.script.steps)])), [product])
@@ -276,6 +278,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
 
   return (
     <>
+      {!single && (
       <div className="mx-auto max-w-3xl">
       <form role="search" onSubmit={onSearch} action="" method="get" className="mt-6 flex gap-2">
         <label htmlFor="help-q" className="sr-only">Ask a question about the {product.product_name}</label>
@@ -306,6 +309,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
         ) : <p className="text-muted">No exact match. Here are all the videos.</p>)}
       </div>
       </div>
+      )}
 
       {/* As large as the screen allows: the full width, but never taller than the screen less the title line and the
           controls, so the whole player shows at once (9:16 on a phone held upright, else 16:9). On a short screen (a phone
@@ -373,10 +377,12 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
           }} />
       </section>
 
-      <section aria-label="All videos" className="mx-auto mt-10 grid max-w-6xl gap-8 [grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))]">
+      <section aria-label={single ? 'Steps' : 'All videos'} className="mx-auto mt-10 grid max-w-6xl gap-8 [grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr))]">
         {product.videos.map(v => (
           <article key={v.id}>
-            <h2 className="text-xl font-semibold tracking-[-0.02em]">{v.title}</h2>
+            <h2 className="text-xl font-semibold tracking-[-0.02em]">
+              {single ? 'Steps' : pages[v.id] ? <a href={pages[v.id]} className="hover:text-accent">{v.title}</a> : v.title}
+            </h2>
             <p className="text-sm text-muted">{clock(v.duration_s)}</p>
             <ol className="mt-3 divide-y divide-line border border-line bg-surface">
               {v.parts.map((p, i) => (
@@ -386,10 +392,12 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
                     <span><span className="text-muted tabular-nums">{i + 1}.</span> {p.title}</span>
                     <span className="shrink-0 text-sm tabular-nums text-muted">▶ {clock(p.start_s)}</span>
                   </a>
-                  <details className="mt-1 text-sm text-muted">
-                    <summary className="cursor-pointer">Read the steps</summary>
-                    <p className="mt-1">{partText(lines[v.id], p.start_s, p.end_s)}</p>
-                  </details>
+                  {single
+                    ? <p className="mt-1 text-muted">{partText(lines[v.id], p.start_s, p.end_s)}</p>
+                    : <details className="mt-1 text-sm text-muted">
+                        <summary className="cursor-pointer">Read the steps</summary>
+                        <p className="mt-1">{partText(lines[v.id], p.start_s, p.end_s)}</p>
+                      </details>}
                 </li>
               ))}
             </ol>

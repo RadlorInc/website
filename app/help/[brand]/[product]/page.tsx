@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getProduct } from '@/app/help/_lib/data.ts'
 import { index, MAX_QUERY, search } from '@/app/help/_lib/help.ts'
-import { helpDescription, helpJsonLd, helpPath, helpRobots, helpTitle, HELP_NOTE, jsonLdText } from '@/app/help/_lib/seo.ts'
+import { helpDescription, helpJsonLd, helpPath, helpRobots, helpTitle, HELP_NOTE, jsonLdText, videoPath, videoSlugs } from '@/app/help/_lib/seo.ts'
 import { HelpPlayer } from '@/components/help/HelpPlayer'
 import { HELP_PATH, SITE_URL, V3D_NAME } from '@/site'
 
@@ -35,6 +35,8 @@ export default async function HelpPage({ params, searchParams }: Props) {
   const q = one(sp.q).trim()
   const hits = q ? search(index(p), q) : []
   const ld = helpJsonLd(p, SITE_URL)
+  const slugs = videoSlugs(p.videos)
+  const pages = Object.fromEntries(p.videos.map((v, i) => [v.id, videoPath(p, slugs[i])]))
   return (
     // the page spans the screen so the player can be as large as the screen allows; text keeps a readable width
     // .rl-paper: the website's paper look (globals.css), the same as every company page
@@ -48,7 +50,7 @@ export default async function HelpPage({ params, searchParams }: Props) {
         <h1 className="mt-1 text-[2rem] font-semibold leading-[1.05] tracking-[-0.045em] sm:text-5xl">{p.product_name} help videos</h1>
         <p className="mt-2 text-sm text-muted">{HELP_NOTE}</p>
       </div>
-      <HelpPlayer product={p} initialQuery={q} initialHits={hits} initialPart={one(sp.part)} counts={process.env.HELP_COUNTS === '1'} />
+      <HelpPlayer product={p} initialQuery={q} initialHits={hits} initialPart={one(sp.part)} counts={process.env.HELP_COUNTS === '1'} pages={pages} />
       <footer className="mx-auto mt-16 max-w-3xl border-t border-line pt-6 text-sm text-muted">
         Help videos made with <a href="/3dlor" className="rl-link text-accent">3Dlor</a> by Radlor.
       </footer>
