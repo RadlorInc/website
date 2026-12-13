@@ -95,8 +95,8 @@ export function isoDuration(s: number): string {
 // One VideoObject per video, on its own page only (never twice).
 //
 // ⚠️ NO contentUrl, on purpose: the film plays live in 3D (founder, 13 Dec: no MP4 stored or served; #53 closed). A
-// canvas is no video element, so Google gives these pages no video result; YouTube carries the video results. No link to
-// YouTube here (founder, 13 Dec): the pages go live at once, the YouTube videos one at a time.
+// canvas is no video element, so Google gives these pages no video result; the video channel carries the video results.
+// No link to the channel's videos here (founder, 13 Dec): the pages go live at once, the channel videos one at a time.
 
 /** URL word of each video: its task in a-z0-9 and dashes; a repeat in the same product gets -2, -3. Stable while the title stays. */
 export function videoSlugs(videos: { title: string }[]): string[] {

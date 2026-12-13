@@ -113,7 +113,7 @@ test('video page JSON-LD: one valid VideoObject and a 4-step BreadcrumbList, and
   assert.match(String(v.duration), /^PT(\d+M)?(\d+S)?$/)
   assert.ok(String(v.description).includes(HELP_NOTE))
   assert.equal(v.url, page)
-  // no video file exists, so none is claimed; no YouTube link (founder, 13 Dec); no maker logo or brand node
+  // no video file exists, so none is claimed; no link to the channel video (founder, 13 Dec); no maker logo or brand node
   for (const k of ['contentUrl', 'embedUrl', 'sameAs', 'logo', 'brand', 'image']) assert.equal(k in v, false, k)
   // the 62 s video has key moments by the page's own deep link
   const clips = v.hasPart as Record<string, unknown>[]
