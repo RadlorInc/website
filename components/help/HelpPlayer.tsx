@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { clock, index, partText, search, stepAt, timeline, type Hit, type Part, type Product, type TimedStep, type Video } from '@/app/help/_lib/help.ts'
 import { firstTier, makeFilm, sharpness, type Film, type Tier } from './film.ts'
+import { Counter, type Kind } from './counter.ts'
 
 /**
  * The live player of a help page. A video is a 3D film drawn in the browser (no video file); the voice file (when
@@ -12,8 +13,9 @@ import { firstTier, makeFilm, sharpness, type Film, type Tier } from './film.ts'
  * frames come too slowly; below the lowest tier the page changes to still pictures.
  *
  * "Explore in 3D" pauses the film and lets the viewer turn (drag, arrow keys) and zoom (wheel, pinch, + and −) it.
- * With the HELP_COUNTS switch on, each play, replay, skip and finish of a part is counted, with no cookie and no ID
- * (/api/help/event).
+ * With the HELP_COUNTS switch on, the page counts a video view, a video played to its end, and each step that really
+ * played (2 s of playback), played again, was skipped or finished, with no cookie and no ID (/api/help/event). What
+ * counts and what does not (a timeline drag, Explore in 3D): counter.ts.
  */
 function weakPhone(): boolean {
   const n = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string }; deviceMemory?: number }
@@ -21,7 +23,6 @@ function weakPhone(): boolean {
   try { return !document.createElement('canvas').getContext('webgl2') } catch { return true }
 }
 
-type Kind = 'play' | 'replay' | 'skip' | 'done'
 function send(part: string, kind: Kind) {
   const body = JSON.stringify({ part, kind })
   try { if (navigator.sendBeacon?.('/api/help/event', new Blob([body], { type: 'application/json' }))) return } catch { /* fall through */ }
@@ -45,7 +46,7 @@ const VIEW0 = { az: 0, el: 0, zoom: 1 }
 type Props = { product: Product; initialQuery: string; initialHits: Hit[]; initialPart: string; counts: boolean; single?: boolean; pages?: Record<string, string> }
 
 export function HelpPlayer({ product, initialQuery, initialHits, initialPart, counts, single = false, pages = {} }: Props) {
-  const count = (part: string, kind: Kind) => { if (counts) send(part, kind) }
+  const [counter] = useState(() => new Counter((part: string, kind: Kind) => { if (counts) send(part, kind) }))
   const docs = useMemo(() => index(product), [product])
   const lines = useMemo(() => Object.fromEntries(product.videos.map(v => [v.id, timeline(v.script.steps)])), [product])
   const partOf = useMemo(() => new Map(product.videos.flatMap(v => v.parts.map(p => [p.id, { v, p }] as const))), [product])
@@ -71,9 +72,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
   const sharp = useRef<ReturnType<typeof sharpness> | null>(null)
   const settle = useRef(0)
   const view = useRef({ ...VIEW0 })
-  const played = useRef(new Set<string>())
-  const now = useRef<{ part: Part | null; from: number }>({ part: null, from: 0 })   // the part that plays, for skip / done
-  const on = useRef<{ v: Video | null; at: number }>({ v: null, at: 0 })   // the video that plays and the last frame's time
+  const on = useRef<Video | null>(null)   // the video that plays, for the counter
 
   const tl: TimedStep[] = lines[video.id]
   const step = tl[stepAt(tl, t)]
@@ -150,11 +149,9 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     const end = Math.min(stopAt.current, dur.current)
     if (at >= end) {
       at = Math.max(0, end - 0.05)
-      // a chosen part ran to its end, or the whole video ran to its end (its last part is finished)
-      if (now.current.part) { count(now.current.part.id, 'done'); now.current.part = null }
+      if (on.current) counter.reachEnd(on.current, at, stopAt.current === Infinity)
       pause(at)
-    } else along(at)
-    on.current.at = at
+    } else if (on.current) counter.frame(on.current, at)
     const w0 = ms()
     film.current.f?.render(at)
     if (film.current.f && clk.current.running) adapt(stamp, ms() - w0)
@@ -162,29 +159,12 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     if (clk.current.running) raf.current = requestAnimationFrame(tick)
   }
 
-  // The whole video plays (no part chosen): each part the film moves into counts as played, the part it runs out of
-  // counts as finished, and a part it leaves (a seek) before half of it played counts as skipped.
-  function along(at: number) {
-    const v = on.current.v
-    if (!v || stopAt.current < Infinity) return
-    const n = now.current
-    if (n.part && at >= n.part.start_s && at < n.part.end_s) return
-    if (n.part) {
-      const ranOut = on.current.at < n.part.end_s && at >= n.part.end_s && at - on.current.at < 1
-      if (ranOut) count(n.part.id, 'done')
-      else if (on.current.at < n.part.start_s + (n.part.end_s - n.part.start_s) / 2) count(n.part.id, 'skip')
-    }
-    const p = v.parts.find(x => at >= x.start_s && at < x.end_s) ?? null
-    if (p) { count(p.id, played.current.has(p.id) ? 'replay' : 'play'); played.current.add(p.id) }
-    now.current = { part: p, from: at }
-  }
-
   async function play(v = video, from = t, until = stopAt.current) {
     if (from >= Math.min(until, v.duration_s) - 0.05) { from = part && v.id === video.id ? part.start_s : 0; until = part && v.id === video.id ? part.end_s : Infinity }
     if (explore) leaveExplore()
     stopAt.current = until; dur.current = v.duration_s
-    if (on.current.v?.id !== v.id) now.current = { part: null, from: 0 }
-    on.current = { v, at: from }
+    on.current = v
+    counter.play(v)
     // the sound starts here, inside the tap, before anything waits: iPhones play sound only from a tap. While the 3D
     // film loads, the step's still picture shows; the film then joins at the voice's time.
     const a = audio.current
@@ -217,6 +197,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
 
   function pause(at = time(), sharpen = true) {
     hold(at); clk.current.running = false
+    counter.pause()
     audio.current?.pause()
     cancelAnimationFrame(raf.current)
     setPlaying(false); setT(at)
@@ -224,26 +205,15 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
   }
 
   function seek(at: number) {
+    counter.seek(video, at)
     if (audio.current && clk.current.audioOk) audio.current.currentTime = at
     hold(at); setT(at); film.current.f?.render(at)
   }
 
-  // a part the viewer leaves before half of it played counts as skipped
-  function leavePart() {
-    const n = now.current
-    if (n.part && time() < n.part.start_s + (n.part.end_s - n.part.start_s) / 2) count(n.part.id, 'skip')
-    now.current = { part: null, from: 0 }
-  }
-
   function choose(v: Video, p: Part | null) {
-    leavePart()
+    counter.seek(v, p?.start_s ?? 0, true)   // a step click: a new play of that step, even the same step
     pause(p?.start_s ?? 0, false)   // a new step plays at once: no full-quality frame in between
     setVideo(v); setPart(p); setT(p?.start_s ?? 0)
-    if (p) {
-      count(p.id, played.current.has(p.id) ? 'replay' : 'play')
-      played.current.add(p.id)
-      now.current = { part: p, from: p.start_s }
-    }
     void play(v, p?.start_s ?? 0, p?.end_s ?? Infinity)
     document.getElementById('player')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
   }
@@ -380,7 +350,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
           </button>
           <input type="range" min={0} max={video.duration_s} step={0.1} value={t} aria-label="Position in the video"
             aria-valuetext={`${clock(t)} of ${clock(video.duration_s)}`}
-            onChange={e => { leavePart(); stopAt.current = Infinity; setPart(null); seek(Number(e.target.value)) }} className="min-w-32 flex-1 accent-[var(--accent)]" />
+            onChange={e => { stopAt.current = Infinity; setPart(null); seek(Number(e.target.value)) }} className="min-w-32 flex-1 accent-[var(--accent)]" />
           <span className="text-sm tabular-nums text-muted">{clock(t)} / {clock(video.duration_s)}</span>
           {part && <button type="button" onClick={() => choose(video, part)} className={btn}>↺ Replay step</button>}
           {mode === '3d' && (explore
@@ -395,7 +365,10 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
           // a hidden tab or a locked phone runs no animation frames, but the voice goes on: stop the part here too
           onTimeUpdate={() => {
             const end = Math.min(stopAt.current, dur.current)
-            if (clk.current.audioOk && clk.current.running && audio.current!.currentTime >= end) pause(Math.max(0, end - 0.05))
+            if (clk.current.audioOk && clk.current.running && audio.current!.currentTime >= end) {
+              if (on.current) counter.reachEnd(on.current, end - 0.05, stopAt.current === Infinity)
+              pause(Math.max(0, end - 0.05))
+            }
           }} />
       </section>
 

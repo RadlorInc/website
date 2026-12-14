@@ -29,25 +29,26 @@ test('flatten does not repeat the brand when the product name starts with it', (
 
 test('summarize adds the counts, keeps the window and finds the top steps', () => {
   const rows = flatten([
+    raw('2026-12-14', 'start', 6, 'a', 0), raw('2026-12-13', 'start', 4, 'a', 0), raw('2026-12-14', 'end', 3, 'b', 1),
     raw('2026-12-14', 'play', 10, 'a', 0), raw('2026-12-14', 'replay', 2, 'a', 0), raw('2026-12-14', 'done', 9, 'a', 0),
     raw('2026-12-13', 'play', 8, 'b', 1), raw('2026-12-13', 'replay', 5, 'b', 1), raw('2026-12-13', 'skip', 3, 'b', 1),
     raw('2026-12-13', 'done', 2, 'b', 1),
     raw('2026-11-01', 'play', 100, 'a', 0),   // outside a 7-day window
   ])
   const s = summarize(rows, '2026-12-14', 7)
-  assert.deepEqual(s.totals, { views: 25, plays: 18, replays: 7, finished: 11, skips: 3, finishPct: 44 })
+  assert.deepEqual(s.totals, { videoViews: 10, videoEnds: 3, videoFinishPct: 30, stepPlays: 18, stepReplays: 7, stepsFinished: 11, stepFinishPct: 44, skips: 3 })
   assert.equal(s.products.length, 1)
-  assert.deepEqual(s.products[0].daily, [0, 0, 0, 0, 0, 13, 12])
+  assert.deepEqual(s.products[0].daily, [0, 0, 0, 0, 0, 4, 6])
   const v = s.products[0].videos[0]
   assert.deepEqual(v.mostReplayed, { step: 2, title: 'Step 2', n: 5 })
   assert.deepEqual(v.mostSkipped, { step: 2, title: 'Step 2', n: 3 })
-  assert.equal(summarize(rows, '2026-12-14', 60).totals.plays, 118)
+  assert.equal(summarize(rows, '2026-12-14', 60).totals.stepPlays, 118)
 })
 
 test('summarize with no rows gives zeros and no products', () => {
   const s = summarize([], '2026-12-14', 30)
   assert.equal(s.days.length, 30)
-  assert.deepEqual(s.totals, { views: 0, plays: 0, replays: 0, finished: 0, skips: 0, finishPct: 0 })
+  assert.deepEqual(s.totals, { videoViews: 0, videoEnds: 0, videoFinishPct: 0, stepPlays: 0, stepReplays: 0, stepsFinished: 0, stepFinishPct: 0, skips: 0 })
   assert.deepEqual(s.products, [])
 })
 

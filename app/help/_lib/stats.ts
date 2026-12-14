@@ -2,15 +2,18 @@
  * The founder's help-video numbers (/3dlor/stats), from v3d_help_counts: per day, per step (part), per kind.
  * Pure functions, so `npm run test:3d` checks the sums without a database.
  *
- * Words on the page:
- *   views    = a step started (play + replay)
- *   plays    = a step played for the first time on that page visit
- *   replays  = the same step played again in the same visit
- *   finished = a step played to its end
- *   skips    = a step left before half of it played
- *   finish % = finished / views
+ * Words on the page (what the player counts: components/help/counter.ts):
+ *   video views      = start: the first press of play on a video, once per page load
+ *   videos finished  = end: the whole video played to its end, once per page load
+ *   video finish %   = videos finished / video views
+ *   step plays       = play: a step that really played (2 s of playback), first time on that page load
+ *   step replays     = replay: the same step played again on the same page load
+ *   steps finished   = done: a counted step played through its end
+ *   step finish %    = steps finished / (step plays + step replays)
+ *   skips            = a counted step left before its half
+ * Rows from before 14 Dec 2026 have no start / end, and their play rows counted a step the moment it began.
  */
-export type Kind = 'play' | 'replay' | 'skip' | 'done'
+export type Kind = 'start' | 'end' | 'play' | 'replay' | 'skip' | 'done'
 
 /** One count row as PostgREST returns it, with the step, video and product embedded. */
 export type RawCount = {
@@ -31,7 +34,10 @@ export type Row = {
   productKey: string; product: string; brand: string
 }
 
-export type Totals = { views: number; plays: number; replays: number; finished: number; skips: number; finishPct: number }
+export type Totals = {
+  videoViews: number; videoEnds: number; videoFinishPct: number
+  stepPlays: number; stepReplays: number; stepsFinished: number; stepFinishPct: number; skips: number
+}
 export type StepTop = { step: number; title: string; n: number } | null
 export type VideoStats = { id: string; title: string; totals: Totals; mostReplayed: StepTop; mostSkipped: StepTop }
 export type ProductStats = { key: string; name: string; totals: Totals; daily: number[]; videos: VideoStats[] }
@@ -68,16 +74,15 @@ export function dayList(today: string, count: number): string[] {
   return Array.from({ length: count }, (_, i) => new Date(end - (count - 1 - i) * 86_400_000).toISOString().slice(0, 10))
 }
 
+const pct = (a: number, b: number) => (b ? Math.round((Math.min(a, b) / b) * 100) : 0)
+
 function totals(rows: Row[]): Totals {
-  const t = { plays: 0, replays: 0, finished: 0, skips: 0 }
-  for (const r of rows) {
-    if (r.kind === 'play') t.plays += r.n
-    else if (r.kind === 'replay') t.replays += r.n
-    else if (r.kind === 'done') t.finished += r.n
-    else if (r.kind === 'skip') t.skips += r.n
+  const n: Record<Kind, number> = { start: 0, end: 0, play: 0, replay: 0, skip: 0, done: 0 }
+  for (const r of rows) if (r.kind in n) n[r.kind] += r.n
+  return {
+    videoViews: n.start, videoEnds: n.end, videoFinishPct: pct(n.end, n.start),
+    stepPlays: n.play, stepReplays: n.replay, stepsFinished: n.done, stepFinishPct: pct(n.done, n.play + n.replay), skips: n.skip,
   }
-  const views = t.plays + t.replays
-  return { views, ...t, finishPct: views ? Math.round((Math.min(t.finished, views) / views) * 100) : 0 }
 }
 
 function top(rows: Row[], kind: Kind): StepTop {
@@ -99,19 +104,19 @@ const group = <K>(rows: Row[], key: (r: Row) => K) => {
   return m
 }
 
-/** Numbers for the last `count` days ending `today`; products and videos with the most views first. */
+/** Numbers for the last `count` days ending `today`; products and videos with the most video views first. */
 export function summarize(all: Row[], today: string, count: number): Summary {
   const days = dayList(today, count)
   const first = days[0], last = days[days.length - 1]
   const rows = all.filter(r => r.day >= first && r.day <= last)
   const products: ProductStats[] = [...group(rows, r => r.productKey)].map(([key, pr]) => {
     const perDay = new Map<string, number>()
-    for (const r of pr) if (r.kind === 'play' || r.kind === 'replay') perDay.set(r.day, (perDay.get(r.day) ?? 0) + r.n)
+    for (const r of pr) if (r.kind === 'start') perDay.set(r.day, (perDay.get(r.day) ?? 0) + r.n)
     const videos: VideoStats[] = [...group(pr, r => r.videoId)].map(([id, vr]) => ({
       id, title: vr[0].videoTitle, totals: totals(vr), mostReplayed: top(vr, 'replay'), mostSkipped: top(vr, 'skip'),
-    })).sort((a, b) => b.totals.views - a.totals.views || a.title.localeCompare(b.title))
+    })).sort((a, b) => b.totals.videoViews - a.totals.videoViews || b.totals.stepPlays - a.totals.stepPlays || a.title.localeCompare(b.title))
     return { key, name: pr[0].product, totals: totals(pr), daily: days.map(d => perDay.get(d) ?? 0), videos }
-  }).sort((a, b) => b.totals.views - a.totals.views || a.name.localeCompare(b.name))
+  }).sort((a, b) => b.totals.videoViews - a.totals.videoViews || b.totals.stepPlays - a.totals.stepPlays || a.name.localeCompare(b.name))
   return { days, totals: totals(rows), products }
 }
 

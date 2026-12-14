@@ -1,12 +1,13 @@
 import { anon, configured, UUID } from '@/app/help/_lib/data.ts'
 
 /**
- * POST /api/help/event {part, kind}: one count for one part of a published help video (play, replay, skip, done).
+ * POST /api/help/event {part, kind}: one count for one part of a published help video (play, replay, skip, done), or
+ * for a whole video (start = a video view, end = played to its end; stored on its first / last part).
  * No cookie, no ID and no IP is stored: the count is per part and per day (table v3d_help_counts).
  * The part must be published (an anon read, so RLS answers); only then is the service key used, for the one function
  * that adds 1. Always 204, so the page learns nothing from the answer.
  */
-const KINDS = new Set(['play', 'replay', 'skip', 'done'])
+const KINDS = new Set(['start', 'end', 'play', 'replay', 'skip', 'done'])
 const ok = () => new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } })
 
 export async function POST(req: Request) {
