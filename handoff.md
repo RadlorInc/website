@@ -109,6 +109,18 @@
 >   lost "Placement check", "Camera chapters" and "Ages 3–18".
 
 
+## 3Dlor help numbers: /3dlor/stats (2026-12-14, branch `feat/help-stats`)
+
+- `/3dlor/stats`: views, plays, finished, finish %, skips and replays for 7 and 30 days; per product and video, the most
+  replayed and the most skipped step, and views per day. "Export CSV" = `/3dlor/stats/csv?d=7|30|90`.
+- Who sees it: a 3Dlor sign-in (`/3dlor/signin`, email code) whose email is in `HELP_STATS_EMAILS` (comma list; default
+  `admin@radlor.com`). Everyone else gets a 404. noindex, not in `PAGES` or the sitemap. Reads use the service key on the server.
+- Demo products (`brand_slug` demo / test) are not counted on the page.
+- Player fix in the same PR: a whole-video play (no step chosen, the normal case on a video page) counted nothing before.
+  Now each step the film moves into counts as `play`/`replay`, and as `done` when the film runs through its end.
+- No page-view analytics was added: `/privacy` and the Terms say "no analytics" and `check:site-claims` gates it.
+  Page views and clicks from Google come from Search Console.
+
 ## 3Dlor help pages in Google (2026-12-12, branch `feat/help-pages-indexed`, not merged when written)
 
 - **Index rule:** `indexable()` in `app/help/_lib/seo.ts` (its header comment is the source). A product page is indexed

@@ -73,6 +73,7 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
   const view = useRef({ ...VIEW0 })
   const played = useRef(new Set<string>())
   const now = useRef<{ part: Part | null; from: number }>({ part: null, from: 0 })   // the part that plays, for skip / done
+  const on = useRef<{ v: Video | null; at: number }>({ v: null, at: 0 })   // the video that plays and the last frame's time
 
   const tl: TimedStep[] = lines[video.id]
   const step = tl[stepAt(tl, t)]
@@ -149,9 +150,11 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     const end = Math.min(stopAt.current, dur.current)
     if (at >= end) {
       at = Math.max(0, end - 0.05)
-      if (now.current.part && stopAt.current < Infinity) { count(now.current.part.id, 'done'); now.current.part = null }
+      // a chosen part ran to its end, or the whole video ran to its end (its last part is finished)
+      if (now.current.part) { count(now.current.part.id, 'done'); now.current.part = null }
       pause(at)
-    }
+    } else along(at)
+    on.current.at = at
     const w0 = ms()
     film.current.f?.render(at)
     if (film.current.f && clk.current.running) adapt(stamp, ms() - w0)
@@ -159,10 +162,29 @@ export function HelpPlayer({ product, initialQuery, initialHits, initialPart, co
     if (clk.current.running) raf.current = requestAnimationFrame(tick)
   }
 
+  // The whole video plays (no part chosen): each part the film moves into counts as played, the part it runs out of
+  // counts as finished, and a part it leaves (a seek) before half of it played counts as skipped.
+  function along(at: number) {
+    const v = on.current.v
+    if (!v || stopAt.current < Infinity) return
+    const n = now.current
+    if (n.part && at >= n.part.start_s && at < n.part.end_s) return
+    if (n.part) {
+      const ranOut = on.current.at < n.part.end_s && at >= n.part.end_s && at - on.current.at < 1
+      if (ranOut) count(n.part.id, 'done')
+      else if (on.current.at < n.part.start_s + (n.part.end_s - n.part.start_s) / 2) count(n.part.id, 'skip')
+    }
+    const p = v.parts.find(x => at >= x.start_s && at < x.end_s) ?? null
+    if (p) { count(p.id, played.current.has(p.id) ? 'replay' : 'play'); played.current.add(p.id) }
+    now.current = { part: p, from: at }
+  }
+
   async function play(v = video, from = t, until = stopAt.current) {
     if (from >= Math.min(until, v.duration_s) - 0.05) { from = part && v.id === video.id ? part.start_s : 0; until = part && v.id === video.id ? part.end_s : Infinity }
     if (explore) leaveExplore()
     stopAt.current = until; dur.current = v.duration_s
+    if (on.current.v?.id !== v.id) now.current = { part: null, from: 0 }
+    on.current = { v, at: from }
     // the sound starts here, inside the tap, before anything waits: iPhones play sound only from a tap. While the 3D
     // film loads, the step's still picture shows; the film then joins at the voice's time.
     const a = audio.current
