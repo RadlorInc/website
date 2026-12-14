@@ -23,7 +23,7 @@ const nf = new Intl.NumberFormat('en-US')
 function Trend({ values, days }: { values: number[]; days: string[] }) {
   const max = Math.max(1, ...values), w = 4, gap = 1, h = 28
   return (
-    <svg width={values.length * (w + gap)} height={h} role="img" aria-label={`Views per day, ${days[0]} to ${days[days.length - 1]}, highest ${max}`}>
+    <svg width={values.length * (w + gap)} height={h} role="img" aria-label={`Video views per day, ${days[0]} to ${days[days.length - 1]}, highest ${max}`}>
       {values.map((v, i) => (
         <rect key={days[i]} x={i * (w + gap)} y={h - Math.max(v ? 2 : 1, (v / max) * h)} width={w} height={Math.max(v ? 2 : 1, (v / max) * h)}
           className={v ? 'fill-[var(--color-accent)]' : 'fill-current opacity-15'}><title>{`${days[i]}: ${v}`}</title></rect>
@@ -33,8 +33,9 @@ function Trend({ values, days }: { values: number[]; days: string[] }) {
 }
 
 const step = (s: StepTop) => (s ? `Step ${s.step}: ${s.title} (${s.n})` : '–')
-const cells = (t: Totals) => [t.views, t.plays, t.finished, `${t.finishPct}%`, t.skips, t.replays]
-const HEAD = ['Views', 'Plays', 'Finished', 'Finish %', 'Skips', 'Replays']
+const cells = (t: Totals) =>
+  [t.videoViews, t.videoEnds, `${t.videoFinishPct}%`, t.stepPlays, t.stepsFinished, `${t.stepFinishPct}%`, t.skips, t.stepReplays]
+const HEAD = ['Video views', 'Videos finished', 'Video finish %', 'Step plays', 'Steps finished', 'Step finish %', 'Skips', 'Step replays']
 
 export default async function Stats({ searchParams }: PageProps<'/3dlor/stats'>) {
   const h = await headers()
@@ -50,8 +51,12 @@ export default async function Stats({ searchParams }: PageProps<'/3dlor/stats'>)
     <section className="mx-auto max-w-6xl px-6 py-12">
       <h1 className="font-display text-4xl leading-tight">Help video numbers</h1>
       <p className="mt-3 text-muted">
-        3Dlor help pages, days in UTC, up to {today}. A view is a step that started to play. Finish % = steps played to
-        their end / views. A skip is a step left before half of it played. Demo pages are not counted here.
+        3Dlor help pages, days in UTC, up to {today}. A video view is the first press of play on a video, once per page
+        visit; pause, Explore in 3D and the timeline add none. Video finish % = videos played to their end / video views.
+        A step play is a step that really played for 2 seconds; a timeline drag through a step is not one. Step finish % =
+        steps played to their end / step plays and replays. A skip is a played step left before its half. Counts from
+        before 14 Dec 2026 have no video views, and their step plays counted a step the moment it began. Demo pages are
+        not counted here.
       </p>
 
       <table className="mt-8 w-full text-left text-sm">
@@ -77,14 +82,14 @@ export default async function Stats({ searchParams }: PageProps<'/3dlor/stats'>)
         <a href={`/3dlor/stats/csv?d=${d}`} className="rl-link text-accent text-sm" download>Export CSV ({d} days)</a>
       </div>
 
-      {s.products.length === 0 && <p className="mt-6 text-muted">No views in the last {d} days.</p>}
+      {s.products.length === 0 && <p className="mt-6 text-muted">No counts in the last {d} days.</p>}
       {s.products.map(p => (
         <div key={p.key} className="mt-8 overflow-x-auto">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <h3 className="text-lg font-semibold"><Link className="rl-link" href={`/help/${p.key}`}>{p.name}</Link></h3>
-            <div className="text-xs text-muted flex items-end gap-2">views per day <Trend values={p.daily} days={s.days} /></div>
+            <div className="text-xs text-muted flex items-end gap-2">video views per day <Trend values={p.daily} days={s.days} /></div>
           </div>
-          <table className="mt-2 w-full min-w-[56rem] text-left text-sm">
+          <table className="mt-2 w-full min-w-[72rem] text-left text-sm">
             <thead>
               <tr className="border-b border-current/20">
                 <th className="py-1 pr-3">Video</th>{HEAD.map(x => <th key={x} className="py-1 pr-3 text-right">{x}</th>)}

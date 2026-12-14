@@ -35,11 +35,13 @@ export const DRAFT = false
  * never says less than the site does. ⚠️ Founder, 7 Dec 2026: switched ON in production BEFORE the lawyer saw the
  * paragraph ("lawyer se baad mein baat kar lenge"). Show the lawyer `HELP_COUNTS_TEXT` and the two changed lines; if they
  * change the words, change them here and redeploy. DRAFT stays false by the founder's call.
+ * 14 Dec 2026: "and how often a video is started and played to its end" added with the video views (`start` / `end`).
  */
 export const HELP_COUNTS_ON = process.env.HELP_COUNTS === '1'
 export const HELP_COUNTS_TEXT =
   'On 3Dlor help pages (radlor.com/help/...), the page counts how often each step of a video is played, played again, ' +
-  'skipped or played to its end. It sends only the step and what happened. It stores no cookie, no ID and no address, ' +
+  'skipped or played to its end, and how often a video is started and played to its end. It sends only the step or ' +
+  'the video and what happened. It stores no cookie, no ID and no address, ' +
   'and the counts cannot show who you are. We use them only to see which steps need a better video.'
 
 export interface LegalDoc { slug: string; title: string; updated: string; body: string }

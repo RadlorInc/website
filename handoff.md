@@ -116,6 +116,12 @@
 - Who sees it: a 3Dlor sign-in (`/3dlor/signin`, email code) whose email is in `HELP_STATS_EMAILS` (comma list; default
   `admin@radlor.com`). Everyone else gets a 404. noindex, not in `PAGES` or the sitemap. Reads use the service key on the server.
 - Demo products (`brand_slug` demo / test) are not counted on the page.
+- 14 Dec, later (branch `fix/help-video-views`): the founder saw 4 "views" for one watch (play, pause, Explore, a timeline
+  drag). Now `components/help/counter.ts` decides every count (unit tests `counter.test.ts`): `start` = one video view
+  per page load, `end` = the whole video played to its end, a step counts only after 2 s of real playback, a timeline
+  drag counts nothing by itself. Migration `20261214000000_v3d_help_counts_views.sql` adds the two kinds (applied by hand).
+  The dashboard columns: Video views, Videos finished, Video finish %, Step plays, Steps finished, Step finish %, Skips,
+  Step replays.
 - Player fix in the same PR: a whole-video play (no step chosen, the normal case on a video page) counted nothing before.
   Now each step the film moves into counts as `play`/`replay`, and as `done` when the film runs through its end.
 - No page-view analytics was added: `/privacy` and the Terms say "no analytics" and `check:site-claims` gates it.
